@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>org.qqvia.QQVia</id>
+  <name>QQVia</name>
+  <summary>Native, offline VIA-compatible keyboard configurator</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      QQVia configures VIA-compatible keyboards without a browser. It edits
+      keymaps and layers, physical layout options, encoders, macros, lighting
+      and custom menus, and includes a switch-matrix tester.
+    </p>
+    <p>
+      Keyboard definitions and keycode data are bundled, so the application
+      works entirely offline. QQVia talks to keyboards directly over raw HID
+      and does not include a web engine or network access.
+    </p>
+    <ul>
+      <li>Visual keymap editor with searchable keycodes and VIA expressions</li>
+      <li>Layout option groups, encoders, macros, and custom menus</li>
+      <li>Switch-matrix tester and live protocol frame log</li>
+      <li>Save and load portable layout files</li>
+      <li>Reset keymap, reset EEPROM, and bootloader entry</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">org.qqvia.QQVia.desktop</launchable>
+  <provides>
+    <binary>qqvia</binary>
+  </provides>
+  <categories>
+    <category>Settings</category>
+    <category>HardwareSettings</category>
+  </categories>
+  <keywords>
+    <keyword>keyboard</keyword>
+    <keyword>keymap</keyword>
+    <keyword>qmk</keyword>
+    <keyword>via</keyword>
+    <keyword>macros</keyword>
+  </keywords>
+  <developer id="org.qqvia">
+    <name>QQVia contributors</name>
+  </developer>
+  <releases>
+    <release version="0.1.0" date="2026-12-01">
+      <description>
+        <p>First public preview: complete offline VIA keymap, layout, macro,
+        lighting, tester, and device configuration workflow.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

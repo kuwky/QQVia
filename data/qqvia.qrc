@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: MIT -->
+<RCC>
+  <qresource prefix="/">
+    <file alias="data/keycodes.json">keycodes.json</file>
+    <file alias="data/menus.json">menus.json</file>
+    <file alias="data/demo.json">demo.json</file>
+    <file alias="data/qqvia.png">qqvia.png</file>
+  </qresource>
+</RCC>

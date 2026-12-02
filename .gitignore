@@ -1,0 +1,15 @@
+# Build output
+build/
+build-*/
+dist/
+*.AppImage
+AppDir/
+
+# Local AppImage tooling
+.appimage-tools/
+
+# Editor and OS files
+*.swp
+*.swo
+*~
+.DS_Store
