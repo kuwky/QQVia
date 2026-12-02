@@ -3,6 +3,21 @@
 QQVia ships an AppImage build script that bundles the Qt runtime, platform
 plugins, desktop entry, icon, and all keyboard definitions.
 
+## Release assets
+
+Releases provide two AppImages and matching SHA-256 checksums:
+
+- `QQVia-<version>-x86_64.AppImage` — built with the host Qt and glibc
+  toolchain.
+- `QQVia-<version>-aarch64.AppImage` — built in an Alpine aarch64 rootfs with
+  musl. It bundles the musl loader and every shared library it needs, including
+  the Mesa EGL/GLES stack, so it starts on both glibc and musl ARM64
+  distributions.
+
+The aarch64 `AppRun` explicitly runs `usr/lib/ld-musl-aarch64.so.1` with the
+bundled library directory. Do not replace it with a plain symlink to the
+executable: the host loader cannot start the musl-linked binary.
+
 ## Requirements
 
 - A Linux x86_64 build host
@@ -38,6 +53,42 @@ JOBS=8 \
 Other variables: `BUILD_DIR` (default `build-appimage`) and `OUTPUT_DIR`
 (default `dist`).
 
+## Building the aarch64 AppImage
+
+The aarch64 asset is cross-built on an x86_64 host with `proot` and
+`qemu-aarch64-static`. The build uses an Alpine edge aarch64 minirootfs, so the
+result is musl-based and does not depend on the host glibc version.
+
+Inside the rootfs install:
+
+```sh
+apk add build-base cmake samurai qt6-qtbase-dev qt6-qtsvg-dev \
+    qt6-qtbase-wayland qt6-qtbase-x11 qt6-qtwayland
+```
+
+Configure and build with the same options as the x86_64 script
+(`-DCMAKE_BUILD_TYPE=Release -DQQVIA_SYSTEM_THEME_DEFAULT=ON`), then install
+into an AppDir with `DESTDIR`.
+
+Bundle the Qt runtime with the aarch64 `linuxdeploy` and its Qt plugin. Set
+`NO_STRIP=1`: the `strip` shipped inside the linuxdeploy AppImage is too old
+for the RELR sections used by current Alpine libraries. The Qt plugin also
+treats several libraries as system libraries; for a musl bundle, resolve the
+full `DT_NEEDED` closure and copy every missing musl library from the rootfs.
+For Qt 6.12 this includes `libEGL`, `libX11`, `libxcb`, `libwayland-client`,
+`libgbm`, `libdrm`, `libexpat`, `libfontconfig`, `libfreetype`, `libharfbuzz`,
+`libstdc++`, `libgcc_s`, and `libz`. Replace the deployed
+`usr/lib/ld-musl-aarch64.so.1` with the loader from the rootfs; linuxdeploy may
+pick up a different musl build from its own AppImage.
+
+Finally, add the `AppRun` wrapper described above, keep a PNG at the AppDir root
+and point `.DirIcon` at it, and package with the aarch64 `appimagetool`:
+
+```sh
+ARCH=aarch64 appimagetool-aarch64.AppImage AppDir \
+    dist/QQVia-<version>-aarch64.AppImage
+```
+
 ## What the script does
 
 1. Configures a Release build with install prefix `/usr`.
@@ -63,7 +114,7 @@ system install.
 The full-color SVG improves scaling in docks and panels. The separate
 `org.qqvia.QQVia-symbolic.svg` is monochrome so icon themes that support
 symbolic recoloring can tint it to match the panel. Full-color icons are not
-recolored automatically, and QQVia does not currently install a tray icon.
+recolored automatically.
 
 ## System theme
 
@@ -108,6 +159,9 @@ Headless smoke test:
 QT_QPA_PLATFORM=offscreen ./dist/QQVia-0.1.0-x86_64.AppImage --self-test
 ```
 
+The aarch64 asset accepts the same flags and can be smoke-tested the same way on
+ARM64 hardware.
+
 If FUSE is not available on the test machine:
 
 ```sh
@@ -120,11 +174,15 @@ permissions.
 
 ## Portability notes
 
-- An AppImage does not bundle glibc. Build on the oldest distribution you intend
-  to support, or use a build container based on that distribution. A binary
-  linked against a newer glibc will not start on an older one.
-- The Qt runtime and its non-core dependencies are bundled. Graphics drivers,
-  the kernel, and device permissions remain the host's responsibility.
+- The x86_64 AppImage does not bundle glibc. Build on the oldest distribution
+  you intend to support, or use a build container based on that distribution. A
+  binary linked against a newer glibc will not start on an older one.
+- The aarch64 AppImage is musl-based and bundles its loader, C library, and
+  graphics stack, so it is not tied to the host glibc version. It still needs a
+  64-bit ARM kernel, FUSE (or `--appimage-extract-and-run`), and a running
+  Wayland or X11 display server.
+- The Qt runtime and its non-core dependencies are bundled. The kernel, display
+  server, and device permissions remain the host's responsibility.
 - The AppImage is unsigned. Distributors should sign releases and publish
   checksums alongside them.
 - To inspect the bundle, run `./QQVia-*.AppImage --appimage-extract` and look

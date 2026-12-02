@@ -53,19 +53,27 @@ all other trademarks are the property of their respective owners.
 
 ### AppImage
 
-Download the latest `QQVia-*.AppImage`, make it executable, and run it:
+Download the AppImage for your architecture, make it executable, and run it:
 
 ```sh
+# x86_64
 chmod +x QQVia-0.1.0-x86_64.AppImage
 ./QQVia-0.1.0-x86_64.AppImage
+
+# aarch64 / ARM64
+chmod +x QQVia-0.1.0-aarch64.AppImage
+./QQVia-0.1.0-aarch64.AppImage
 ```
 
-No installation is required. The AppImage bundles Qt and the keyboard
-definitions.
+No installation is required. Both bundles include Qt, the platform plugins, and
+the keyboard definitions. The aarch64 bundle also carries its musl C library
+and loader, so it runs on both glibc and musl ARM64 distributions. SHA-256
+checksums are published next to the release assets.
 
 QQVia follows the desktop theme by default. It looks for the host's Qt
 platform theme plugins (qt6ct, KDE, or GTK 3) and uses the system style,
-palette, and font. To use the built-in dark theme instead:
+palette, and font. To use the built-in dark theme instead, add
+`--no-system-theme` to either command:
 
 ```sh
 ./QQVia-0.1.0-x86_64.AppImage --no-system-theme
@@ -179,8 +187,10 @@ matching rules.
 
 The script configures a release build, installs into an AppDir, bundles the Qt
 runtime and platform plugins, and produces
-`dist/QQVia-<version>-x86_64.AppImage`. See
-[docs/appimage.md](docs/appimage.md) for requirements and manual steps.
+`dist/QQVia-<version>-x86_64.AppImage`. The aarch64 asset is cross-built
+separately; see the aarch64 section in
+[docs/appimage.md](docs/appimage.md) for requirements, the musl loader setup,
+and manual steps.
 
 ## Development
 
