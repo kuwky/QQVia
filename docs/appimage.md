@@ -5,18 +5,22 @@ plugins, desktop entry, icon, and all keyboard definitions.
 
 ## Release assets
 
-Releases provide two AppImages and matching SHA-256 checksums:
+Releases provide these AppImages and matching SHA-256 checksums:
 
-- `QQVia-<version>-x86_64.AppImage` — built with the host Qt and glibc
-  toolchain.
-- `QQVia-<version>-aarch64.AppImage` — built in an Alpine aarch64 rootfs with
-  musl. It bundles the musl loader and every shared library it needs, including
-  the Mesa EGL/GLES stack, so it starts on both glibc and musl ARM64
-  distributions.
+- `QQVia-<version>-x86_64.AppImage` — glibc build, requires glibc 2.38 or
+  newer.
+- `QQVia-<version>-aarch64.AppImage` — glibc build for ARM64, also requires
+  glibc 2.38 or newer. It is built on Void Linux aarch64 with Qt 6.11 and is
+  the recommended ARM64 asset.
+- `QQVia-<version>-aarch64-musl.AppImage` — optional fallback for Alpine/musl
+  and ARM64 systems with glibc older than 2.38. It bundles the musl loader and
+  its full dependency closure, including the Mesa EGL/GLES stack, so it is
+  substantially larger (about 89 MB).
 
-The aarch64 `AppRun` explicitly runs `usr/lib/ld-musl-aarch64.so.1` with the
-bundled library directory. Do not replace it with a plain symlink to the
-executable: the host loader cannot start the musl-linked binary.
+Most users on a current ARM64 distribution should use the plain `aarch64`
+asset. The musl variant is only needed when the glibc build cannot start. Its
+`AppRun` explicitly runs `usr/lib/ld-musl-aarch64.so.1` with the bundled
+library directory; do not replace it with a plain symlink to the executable.
 
 ## Requirements
 
@@ -55,15 +59,19 @@ Other variables: `BUILD_DIR` (default `build-appimage`) and `OUTPUT_DIR`
 
 ## Building the aarch64 AppImage
 
-The aarch64 asset is cross-built on an x86_64 host with `proot` and
-`qemu-aarch64-static`. The build uses an Alpine edge aarch64 minirootfs, so the
-result is musl-based and does not depend on the host glibc version.
+The aarch64 assets are cross-built on an x86_64 host with `proot` and
+`qemu-aarch64-static`.
+
+### glibc build
+
+The release build uses a Void Linux aarch64 rootfs with Qt 6.11. The bundled
+libraries require glibc 2.38 or newer, matching the x86_64 asset's baseline.
 
 Inside the rootfs install:
 
 ```sh
-apk add build-base cmake samurai qt6-qtbase-dev qt6-qtsvg-dev \
-    qt6-qtbase-wayland qt6-qtbase-x11 qt6-qtwayland
+xbps-install -Sy base-devel cmake ninja qt6-base-devel qt6-svg-devel \
+    qt6-wayland-devel
 ```
 
 Configure and build with the same options as the x86_64 script
@@ -71,23 +79,40 @@ Configure and build with the same options as the x86_64 script
 into an AppDir with `DESTDIR`.
 
 Bundle the Qt runtime with the aarch64 `linuxdeploy` and its Qt plugin. Set
-`NO_STRIP=1`: the `strip` shipped inside the linuxdeploy AppImage is too old
-for the RELR sections used by current Alpine libraries. The Qt plugin also
-treats several libraries as system libraries; for a musl bundle, resolve the
-full `DT_NEEDED` closure and copy every missing musl library from the rootfs.
-For Qt 6.12 this includes `libEGL`, `libX11`, `libxcb`, `libwayland-client`,
-`libgbm`, `libdrm`, `libexpat`, `libfontconfig`, `libfreetype`, `libharfbuzz`,
-`libstdc++`, `libgcc_s`, and `libz`. Replace the deployed
-`usr/lib/ld-musl-aarch64.so.1` with the loader from the rootfs; linuxdeploy may
-pick up a different musl build from its own AppImage.
-
-Finally, add the `AppRun` wrapper described above, keep a PNG at the AppDir root
-and point `.DirIcon` at it, and package with the aarch64 `appimagetool`:
+`NO_STRIP=1` unless the linuxdeploy bundle contains a `strip` new enough for
+the host's RELR sections. Keep a PNG at the AppDir root, point `.DirIcon` at
+it, and package with the aarch64 `appimagetool`:
 
 ```sh
 ARCH=aarch64 appimagetool-aarch64.AppImage AppDir \
     dist/QQVia-<version>-aarch64.AppImage
 ```
+
+### musl fallback
+
+The optional `-musl` asset is built in an Alpine edge aarch64 minirootfs with
+Qt 6.12. Install `build-base cmake samurai qt6-qtbase-dev qt6-qtsvg-dev
+qt6-qtbase-wayland qt6-qtbase-x11 qt6-qtwayland`, then configure and build as
+above.
+
+`linuxdeploy` treats several libraries as system libraries; for a musl bundle,
+resolve the full `DT_NEEDED` closure and copy every missing musl library from
+the rootfs. For Qt 6.12 this includes `libEGL`, `libX11`, `libxcb`,
+`libwayland-client`, `libgbm`, `libdrm`, `libexpat`, `libfontconfig`,
+`libfreetype`, `libharfbuzz`, `libstdc++`, `libgcc_s`, and `libz`. Also replace
+the deployed `usr/lib/ld-musl-aarch64.so.1` with the loader from the rootfs;
+linuxdeploy may pick up a different musl build from its own AppImage.
+
+The `AppRun` wrapper must explicitly run the bundled loader:
+
+```sh
+exec "$HERE/usr/lib/ld-musl-aarch64.so.1" \
+    --library-path "$HERE/usr/lib" "$HERE/usr/bin/qqvia" "$@"
+```
+
+The Mesa/LLVM EGL stack is part of the closure, which is why this asset is much
+larger than the glibc build. Package it as
+`dist/QQVia-<version>-aarch64-musl.AppImage`.
 
 ## What the script does
 
@@ -159,8 +184,8 @@ Headless smoke test:
 QT_QPA_PLATFORM=offscreen ./dist/QQVia-0.1.0-x86_64.AppImage --self-test
 ```
 
-The aarch64 asset accepts the same flags and can be smoke-tested the same way on
-ARM64 hardware.
+Both aarch64 assets accept the same flags and can be smoke-tested the same way
+on ARM64 hardware.
 
 If FUSE is not available on the test machine:
 
@@ -174,10 +199,10 @@ permissions.
 
 ## Portability notes
 
-- The x86_64 AppImage does not bundle glibc. Build on the oldest distribution
-  you intend to support, or use a build container based on that distribution. A
-  binary linked against a newer glibc will not start on an older one.
-- The aarch64 AppImage is musl-based and bundles its loader, C library, and
+- The x86_64 and aarch64 AppImages do not bundle glibc. Both release assets
+  target glibc 2.38 or newer. A binary linked against a newer glibc will not
+  start on an older one.
+- The optional `aarch64-musl` AppImage bundles its loader, C library, and
   graphics stack, so it is not tied to the host glibc version. It still needs a
   64-bit ARM kernel, FUSE (or `--appimage-extract-and-run`), and a running
   Wayland or X11 display server.

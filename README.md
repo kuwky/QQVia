@@ -66,9 +66,10 @@ chmod +x QQVia-0.1.0-aarch64.AppImage
 ```
 
 No installation is required. Both bundles include Qt, the platform plugins, and
-the keyboard definitions. The aarch64 bundle also carries its musl C library
-and loader, so it runs on both glibc and musl ARM64 distributions. SHA-256
-checksums are published next to the release assets.
+the keyboard definitions. The x86_64 and aarch64 assets target glibc 2.38 or
+newer. If you are on Alpine/musl or an older ARM64 system, use the separate
+`QQVia-0.1.0-aarch64-musl.AppImage` asset, which carries its own loader and C
+library. SHA-256 checksums are published next to the release assets.
 
 QQVia follows the desktop theme by default. It looks for the host's Qt
 platform theme plugins (qt6ct, KDE, or GTK 3) and uses the system style,
@@ -187,7 +188,7 @@ matching rules.
 
 The script configures a release build, installs into an AppDir, bundles the Qt
 runtime and platform plugins, and produces
-`dist/QQVia-<version>-x86_64.AppImage`. The aarch64 asset is cross-built
+`dist/QQVia-<version>-x86_64.AppImage`. The aarch64 assets are cross-built
 separately; see the aarch64 section in
 [docs/appimage.md](docs/appimage.md) for requirements, the musl loader setup,
 and manual steps.
