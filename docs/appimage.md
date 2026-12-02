@@ -9,6 +9,10 @@ Releases provide these AppImages and matching SHA-256 checksums:
 
 - `QQVia-<version>-x86_64.AppImage` — glibc build, requires glibc 2.38 or
   newer.
+- `QQVia-<version>-x86_64-musl.AppImage` — optional fallback for Alpine/musl
+  and x86_64 systems with glibc older than 2.38. It is built against a minimal
+  Qt 6.11 without OpenGL, EGL, Vulkan, or ICU, so it stays small (about 19 MB)
+  and runs on both glibc and musl distributions.
 - `QQVia-<version>-aarch64.AppImage` — glibc build for ARM64, also requires
   glibc 2.38 or newer. It is built on Void Linux aarch64 with Qt 6.11 and is
   the recommended ARM64 asset.
@@ -17,9 +21,9 @@ Releases provide these AppImages and matching SHA-256 checksums:
   its full dependency closure, including the Mesa EGL/GLES stack, so it is
   substantially larger (about 89 MB).
 
-Most users on a current ARM64 distribution should use the plain `aarch64`
-asset. The musl variant is only needed when the glibc build cannot start. Its
-`AppRun` explicitly runs `usr/lib/ld-musl-aarch64.so.1` with the bundled
+Most users on a current distribution should use the plain `x86_64` or
+`aarch64` asset. The musl variants are only needed when the glibc build cannot
+start. Their `AppRun` explicitly runs the bundled loader with the bundled
 library directory; do not replace it with a plain symlink to the executable.
 
 ## Requirements
@@ -114,6 +118,46 @@ The Mesa/LLVM EGL stack is part of the closure, which is why this asset is much
 larger than the glibc build. Package it as
 `dist/QQVia-<version>-aarch64-musl.AppImage`.
 
+## Building the x86_64 musl AppImage
+
+The x86_64 musl asset is built in an Alpine edge x86_64 minirootfs. The key to
+its small size is a custom Qt build without OpenGL:
+
+```sh
+./configure -prefix /opt/qt-nogl -release -opensource -confirm-license \
+    -no-opengl -no-feature-vulkan -no-icu -no-cups \
+    -nomake examples -nomake tests
+cmake --build . --parallel
+cmake --install .
+```
+
+`libQt6Gui` then has no `libEGL`, `libGL`, `libGLESv2`, or `libgallium`
+dependencies. Build and install QtSvg the same way with
+`/opt/qt-nogl/bin/qt-configure-module`.
+
+Configure QQVia with `-DCMAKE_PREFIX_PATH=/opt/qt-nogl` and install it into an
+AppDir with `DESTDIR`. Do not rely on linuxdeploy's Qt plugin to choose the Qt
+libraries: in a rootfs that also has distribution Qt packages it can resolve
+`/usr/lib` instead of `/opt/qt-nogl/lib`. Copy the custom libraries and the
+`platforms`, `iconengines`, `imageformats`, `platforminputcontexts`, and
+Wayland plugins explicitly, then resolve the full `DT_NEEDED` closure and copy
+every missing musl library from the rootfs. This includes `libstdc++`,
+`libgcc_s`, the X11/xcb stack, `libfontconfig`, `libfreetype`, `libharfbuzz`,
+and `libwayland-client`.
+
+Copy the loader to `usr/lib/ld-musl-x86_64.so.1` and create
+`libc.musl-x86_64.so.1` as a symlink to it. Set the usual rpaths
+(`$ORIGIN/../lib` for the executable, `$ORIGIN` for libraries,
+`$ORIGIN/../../lib` for plugins) and use a wrapper `AppRun`:
+
+```sh
+exec "$HERE/usr/lib/ld-musl-x86_64.so.1" \
+    --library-path "$HERE/usr/lib" "$HERE/usr/bin/qqvia" "$@"
+```
+
+Package it as `dist/QQVia-<version>-x86_64-musl.AppImage`. The resulting
+AppImage is about 19 MB and starts on both glibc and musl x86_64 systems.
+
 ## What the script does
 
 1. Configures a Release build with install prefix `/usr`.
@@ -184,8 +228,8 @@ Headless smoke test:
 QT_QPA_PLATFORM=offscreen ./dist/QQVia-0.1.0-x86_64.AppImage --self-test
 ```
 
-Both aarch64 assets accept the same flags and can be smoke-tested the same way
-on ARM64 hardware.
+All AppImage variants accept the same flags and can be smoke-tested the same way.
+The musl assets also run on a glibc host because they carry their own loader.
 
 If FUSE is not available on the test machine:
 
@@ -199,13 +243,16 @@ permissions.
 
 ## Portability notes
 
-- The x86_64 and aarch64 AppImages do not bundle glibc. Both release assets
-  target glibc 2.38 or newer. A binary linked against a newer glibc will not
-  start on an older one.
-- The optional `aarch64-musl` AppImage bundles its loader, C library, and
-  graphics stack, so it is not tied to the host glibc version. It still needs a
-  64-bit ARM kernel, FUSE (or `--appimage-extract-and-run`), and a running
-  Wayland or X11 display server.
+- The x86_64 and aarch64 glibc AppImages do not bundle glibc. Those release
+  assets target glibc 2.38 or newer. A binary linked against a newer glibc will
+  not start on an older one.
+- The `x86_64-musl` AppImage bundles the musl loader, the C library, and its
+  dependency closure. It has no OpenGL dependency, so it is small and works on
+  both glibc and musl x86_64 distributions.
+- The optional `aarch64-musl` AppImage also bundles its loader and C library,
+  plus the Mesa EGL/GLES and LLVM stack. It still needs a 64-bit ARM kernel,
+  FUSE (or `--appimage-extract-and-run`), and a running Wayland or X11 display
+  server.
 - The Qt runtime and its non-core dependencies are bundled. The kernel, display
   server, and device permissions remain the host's responsibility.
 - The AppImage is unsigned. Distributors should sign releases and publish

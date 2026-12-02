@@ -65,11 +65,12 @@ chmod +x QQVia-0.1.0-aarch64.AppImage
 ./QQVia-0.1.0-aarch64.AppImage
 ```
 
-No installation is required. Both bundles include Qt, the platform plugins, and
-the keyboard definitions. The x86_64 and aarch64 assets target glibc 2.38 or
-newer. If you are on Alpine/musl or an older ARM64 system, use the separate
-`QQVia-0.1.0-aarch64-musl.AppImage` asset, which carries its own loader and C
-library. SHA-256 checksums are published next to the release assets.
+No installation is required. All bundles include Qt, the platform plugins, and
+the keyboard definitions. The x86_64 and aarch64 glibc assets target glibc 2.38
+or newer. If you are on Alpine/musl or an older system, use the matching
+`x86_64-musl` or `aarch64-musl` asset; both carry their own loader and C
+library, and the x86_64 one also runs on glibc. SHA-256 checksums are published
+next to the release assets.
 
 QQVia follows the desktop theme by default. It looks for the host's Qt
 platform theme plugins (qt6ct, KDE, or GTK 3) and uses the system style,

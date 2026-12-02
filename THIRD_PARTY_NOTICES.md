@@ -54,20 +54,26 @@ shared objects so they can be replaced by compatible versions. The Qt
 copyright notices and license texts are included in
 [`LICENSES/LGPL-3.0-only.txt`](LICENSES/LGPL-3.0-only.txt).
 
-## aarch64 musl runtime libraries
+## musl runtime libraries
 
-The optional `aarch64-musl` AppImage is built against musl and bundles the Mesa
-EGL/GLES stack (including LLVM) so that it does not depend on the host C
-library. These components are dynamically linked and unmodified, and keep their
-upstream licenses:
+The optional `x86_64-musl` and `aarch64-musl` AppImages are built against musl
+and bundle the musl C library and loader so that they do not depend on the host
+C library. This component is dynamically linked and unmodified, and keeps its
+upstream license:
 
 - **musl** — MIT — <https://musl.libc.org/>
+
+The `aarch64-musl` AppImage also bundles the Mesa EGL/GLES stack (including
+LLVM) to match its distribution Qt:
+
 - **Mesa** — MIT — <https://www.mesa3d.org/>
 - **LLVM** — Apache-2.0 WITH LLVM-exception — <https://llvm.org/>
 
-That AppImage also carries the usual Qt, ICU, OpenSSL, and system-library
-dependencies described above and in the AppImage manifest. Their license texts
-are available from the respective upstream projects.
+The `x86_64-musl` build uses a custom Qt without OpenGL, EGL, Vulkan, ICU, or
+CUPS, so it does not carry Mesa, LLVM, ICU, or OpenSSL. Both variants carry Qt
+and the other system-library dependencies described above and in their
+AppImage manifests. Their license texts are available from the respective
+upstream projects.
 
 ## AppImage runtime
 
