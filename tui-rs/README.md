@@ -66,7 +66,7 @@ qqvia-tui [--demo] [--device PATH] [--definition FILE] [--root DIR]
 | --- | --- |
 | `--demo` | Connect the in-process demo keyboard. |
 | `--device PATH` | Connect a specific `/dev/hidrawN` device. |
-| `--definition FILE` | Force a VIA JSON definition (useful for prototypes). |
+| `--definition FILE` | Use a specific VIA JSON definition and remember it. |
 | `--root DIR` | Data root containing `data/` and `definitions/`. |
 | `--self-test` | Run non-interactive checks and exit. |
 | `--version` | Print the version. |
@@ -78,6 +78,12 @@ directory. Set `QQVIA_ROOT` to override it:
 ```sh
 QQVIA_ROOT=/path/to/QQVia ./target/release/qqvia-tui
 ```
+
+If you start with `--definition FILE` or import a definition from Settings, the
+path is saved in `$XDG_CONFIG_HOME/qqvia-tui/config.json` (usually
+`~/.config/qqvia-tui/config.json`) and reused on the next start. A
+`--definition` passed on the command line overrides the saved path. Delete that
+file, or remove its `definition` key, to return to automatic VID/PID matching.
 
 ## Keys and mouse
 

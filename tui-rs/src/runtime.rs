@@ -4,8 +4,10 @@
 
 use std::collections::HashMap;
 use std::env;
+use std::fs;
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::definitions::{definition_from_file, load_builtin_menus, Definition, DefinitionIndex};
@@ -56,6 +58,47 @@ pub fn expand_tilde(text: &str) -> PathBuf {
         }
     }
     PathBuf::from(text)
+}
+
+#[derive(Default, Serialize, Deserialize)]
+pub struct Config {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub definition: Option<String>,
+}
+
+pub fn config_path() -> Option<PathBuf> {
+    if let Ok(value) = env::var("XDG_CONFIG_HOME") {
+        if !value.is_empty() {
+            return Some(PathBuf::from(value).join("qqvia-tui/config.json"));
+        }
+    }
+    let home = env::var("HOME").ok()?;
+    if home.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(home).join(".config/qqvia-tui/config.json"))
+}
+
+pub fn load_config() -> Config {
+    let Some(path) = config_path() else {
+        return Config::default();
+    };
+    let Ok(text) = fs::read_to_string(path) else {
+        return Config::default();
+    };
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+pub fn save_config(config: &Config) -> Result<(), String> {
+    let path = config_path().ok_or_else(|| "Cannot find a config directory.".to_string())?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Cannot create {}: {error}", parent.display()))?;
+    }
+    let text = serde_json::to_string_pretty(config)
+        .map_err(|error| format!("Cannot encode config: {error}"))?;
+    fs::write(&path, format!("{text}\n"))
+        .map_err(|error| format!("Cannot write {}: {error}", path.display()))
 }
 
 pub struct Runtime {

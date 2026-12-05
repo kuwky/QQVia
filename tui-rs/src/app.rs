@@ -29,7 +29,7 @@ use crate::macros as macro_mod;
 use crate::modals::{DevicePickerModal, HelpModal, LogModal, Modal, PromptModal};
 use crate::model::{ConfirmAction, PickTarget, PromptAction};
 use crate::pages::{create_pages, KeymapPage, MacrosPage, Page};
-use crate::runtime::Runtime;
+use crate::runtime::{load_config, save_config, Config, Runtime};
 use crate::ui::{
     compact_label, pad_text, text_width, truncate, Frame as UiFrame, Hotspot, Key, Theme,
 };
@@ -94,6 +94,10 @@ impl App {
         start_device: Option<String>,
         forced_definition: Option<String>,
     ) -> Self {
+        let forced_definition = forced_definition.or_else(|| {
+            let saved = load_config().definition?;
+            Path::new(&saved).is_file().then_some(saved)
+        });
         Self {
             runtime,
             start_demo,
@@ -243,6 +247,11 @@ impl App {
             )
         };
         self.definition = definition;
+        if self.definition.valid {
+            if let Some(path) = self.forced_definition.clone() {
+                let _ = self.remember_definition(Path::new(&path));
+            }
+        }
         self.rows = if self.definition.valid {
             self.definition.rows
         } else {
@@ -468,6 +477,15 @@ impl App {
             let error = self.definition.error.clone();
             self.set_status(&error, "bad");
         }
+    }
+
+    fn remember_definition(&mut self, path: &Path) -> Result<(), String> {
+        let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let value = path.display().to_string();
+        self.forced_definition = Some(value.clone());
+        save_config(&Config {
+            definition: Some(value),
+        })
     }
 
     pub fn load_definition_prompt(&mut self) {
@@ -924,7 +942,6 @@ impl App {
             PromptAction::ImportDefinition => {
                 let path = crate::runtime::expand_tilde(text.trim());
                 let definition = self.runtime.definition_for_path(&path);
-                self.forced_definition = Some(path.display().to_string());
                 if !definition.valid {
                     self.set_status(&definition.error, "bad");
                     return;
@@ -934,11 +951,16 @@ impl App {
                 self.cols = self.definition.cols;
                 self.encoder_count = self.definition.encoder_count();
                 self.load_state();
+                let name = self.definition.name.clone();
+                let remembered = self.remember_definition(&path);
                 self.on_page_enter();
-                self.set_status(
-                    &format!("Loaded definition: {}.", self.definition.name),
-                    "ok",
-                );
+                match remembered {
+                    Ok(()) => self.set_status(&format!("Loaded definition: {name}."), "ok"),
+                    Err(error) => self.set_status(
+                        &format!("Loaded definition: {name}. Could not remember the path: {error}"),
+                        "warn",
+                    ),
+                }
             }
             PromptAction::AdvancedPick(target) => match self.parse_keycode_expression(text) {
                 Ok(value) => self.apply_pick(target, value),

@@ -89,7 +89,7 @@ Usage: qqvia-tui [OPTIONS]
 Options:
       --demo               connect the built-in demo keyboard
       --device PATH        connect a specific /dev/hidrawN device
-      --definition FILE    use a specific VIA definition JSON
+      --definition FILE    use and remember a specific VIA definition JSON
       --root DIR           QQVia data root (contains data/ and definitions/)
       --self-test          run non-interactive checks and exit
   -V, --version            print the version and exit
