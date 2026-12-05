@@ -252,6 +252,41 @@ fn run_self_test(root: Option<PathBuf>) -> i32 {
         Ok(())
     });
 
+    check("keycode picker resolves layers and ranks search", &|| {
+        let value = db
+            .parse_expression("MO(1)", 13)
+            .ok_or_else(|| "MO(1) did not parse".to_string())?;
+        let target = model::PickTarget::Keymap {
+            layer: 0,
+            selection: model::Selection::key(0, 0),
+        };
+        let picker = modals::KeycodePickerModal::new(&db, target, value, 13, "Choose keycode");
+        let group = db
+            .groups
+            .get(picker.group_index)
+            .ok_or_else(|| "picker selected no group".to_string())?;
+        if group.label != "Layers" {
+            return Err(format!("MO(1) opened group {}", group.label));
+        }
+        let selected = group
+            .items
+            .get(picker.selected)
+            .ok_or_else(|| "picker selected no item".to_string())?;
+        if selected.code != "MO(1)" {
+            return Err(format!("MO(1) opened item {}", selected.code));
+        }
+        for (query, expected) in [("n", "KC_N"), ("a", "KC_A")] {
+            let codes = modals::picker_search_codes(&db, query);
+            if codes.first().map(String::as_str) != Some(expected) {
+                return Err(format!(
+                    "search {query:?} starts with {:?}, expected {expected}",
+                    codes.first()
+                ));
+            }
+        }
+        Ok(())
+    });
+
     check("layout option packing", &|| {
         let definition = &runtime.demo_definition;
         let packed = helpers::pack_layout_options(&definition, &HashMap::from([(0, 1)]));

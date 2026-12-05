@@ -300,6 +300,51 @@ impl Modal for ConfirmModal {
 // Keycode picker
 // ---------------------------------------------------------------------------
 
+fn picker_search_score(item: &KeycodeItem, query: &str) -> Option<u8> {
+    let fields = [
+        item.code.to_lowercase(),
+        item.name.to_lowercase(),
+        item.title.to_lowercase(),
+    ];
+    let mut best = None;
+    for field in fields {
+        let score = if field == query {
+            0
+        } else if field.starts_with(query) {
+            1
+        } else if field.contains(query) {
+            2
+        } else {
+            continue;
+        };
+        best = Some(best.map_or(score, |current: u8| current.min(score)));
+    }
+    best
+}
+
+fn picker_search<'a>(db: &'a KeycodeDatabase, query: &str) -> Vec<(String, &'a KeycodeItem)> {
+    let query = query.trim().to_lowercase();
+    let mut out = Vec::new();
+    for group in &db.groups {
+        for item in &group.items {
+            if let Some(score) = picker_search_score(item, &query) {
+                out.push((score, group.label.clone(), item));
+            }
+        }
+    }
+    out.sort_by_key(|(score, _, _)| *score);
+    out.into_iter()
+        .map(|(_, label, item)| (label, item))
+        .collect()
+}
+
+pub fn picker_search_codes(db: &KeycodeDatabase, query: &str) -> Vec<String> {
+    picker_search(db, query)
+        .into_iter()
+        .map(|(_, item)| item.code.clone())
+        .collect()
+}
+
 pub struct KeycodePickerModal {
     pub title: String,
     pub target: PickTarget,
@@ -344,10 +389,26 @@ impl KeycodePickerModal {
     }
 
     fn select_current_group(&mut self, db: &KeycodeDatabase) {
-        let current_code = db.code_for(self.current, self.protocol);
+        let mut current_code = db.code_for(self.current, self.protocol);
+        if current_code.is_empty() {
+            current_code = db.advanced_expression(self.current, self.protocol);
+        }
+        if current_code.is_empty() {
+            return;
+        }
+        let needle = current_code.to_uppercase();
         for (index, group) in db.groups.iter().enumerate() {
             for (item_index, item) in group.items.iter().enumerate() {
-                if item.code == current_code {
+                if item.code.to_uppercase() == needle {
+                    self.group_index = index;
+                    self.selected = item_index;
+                    return;
+                }
+            }
+        }
+        for (index, group) in db.groups.iter().enumerate() {
+            for (item_index, item) in group.items.iter().enumerate() {
+                if db.parse_expression(&item.code, self.protocol) == Some(self.current) {
                     self.group_index = index;
                     self.selected = item_index;
                     return;
@@ -357,19 +418,8 @@ impl KeycodePickerModal {
     }
 
     fn items<'a>(&self, db: &'a KeycodeDatabase) -> Vec<(String, &'a KeycodeItem)> {
-        let query = self.query.trim().to_lowercase();
-        if !query.is_empty() {
-            let mut out = Vec::new();
-            for group in &db.groups {
-                for item in &group.items {
-                    let haystack =
-                        format!("{} {} {}", item.code, item.name, item.title).to_lowercase();
-                    if haystack.contains(&query) {
-                        out.push((group.label.clone(), item));
-                    }
-                }
-            }
-            return out;
+        if !self.query.trim().is_empty() {
+            return picker_search(db, &self.query);
         }
         if db.groups.is_empty() {
             return Vec::new();
