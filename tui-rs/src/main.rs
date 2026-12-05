@@ -223,6 +223,35 @@ fn run_self_test(root: Option<PathBuf>) -> i32 {
         Ok(())
     });
 
+    check("tester ignores unused matrix positions", &|| {
+        let definition = &runtime.demo_definition;
+        let selected = HashMap::new();
+        let used = definition.layout.visible_matrix_positions(&selected);
+        let visible = definition.layout.visible_keys(&selected);
+        let mut unused_found = false;
+        for row in 0..definition.rows {
+            for col in 0..definition.cols {
+                let mapped = visible.iter().any(|key| {
+                    key.is_matrix_key() && key.row == row as i32 && key.col == col as i32
+                });
+                if mapped {
+                    if !used.contains(&(row as i32, col as i32)) {
+                        return Err(format!("visible key {row},{col} missing"));
+                    }
+                } else {
+                    unused_found = true;
+                    if used.contains(&(row as i32, col as i32)) {
+                        return Err(format!("unused position {row},{col} marked as used"));
+                    }
+                }
+            }
+        }
+        if !unused_found {
+            return Err("demo has no unused matrix position to test".to_string());
+        }
+        Ok(())
+    });
+
     check("layout option packing", &|| {
         let definition = &runtime.demo_definition;
         let packed = helpers::pack_layout_options(&definition, &HashMap::from([(0, 1)]));

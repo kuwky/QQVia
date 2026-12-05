@@ -106,9 +106,11 @@ or cycles dropdowns on the Lighting page.
   ranges, dropdowns, toggles, colors, buttons, keycodes and text labels,
   honoring `showIf`.
 - **Tester** — live matrix view that highlights pressed keys and keeps every
-  key lit after release, so you can check the whole matrix at a glance. The
-  test starts paused; while it runs, keyboard shortcuts are ignored and the
-  on-screen Pause button stops polling.
+  key lit after release, so you can check the whole matrix at a glance. Only
+  matrix positions that the current layout maps to physical keys are labelled;
+  unused positions stay blank, so stale firmware values never appear as
+  phantom keys. The test starts paused; while it runs, keyboard shortcuts are
+  ignored and the on-screen Pause button stops polling.
 - **Settings** — device info, definition import, reset keymap/EEPROM,
   bootloader jump, layout save/load, protocol log and help.
 

@@ -2685,6 +2685,10 @@ impl Page for TesterPage {
         let cell_h = 2;
         let grid_w = app.cols as i32 * (cell_w + 1);
         let grid_x = x + 5 + ((available_w - grid_w) / 2).max(0);
+        // Only label matrix positions that the current layout actually uses.
+        // Firmware keymaps can keep stale values in unused positions, which
+        // would otherwise show phantom keys (for example a leftover Left Win).
+        let used = app.definition.layout.visible_matrix_positions(&app.options);
         for row in 0..app.rows {
             let ry = grid_y + row as i32 * cell_h;
             frame.put(ry, x, &format!("R{row}"), "dim");
@@ -2701,7 +2705,7 @@ impl Page for TesterPage {
                 } else {
                     "key_alpha"
                 };
-                let label = self.matrix_key_label(app, row, col);
+                let label = self.matrix_key_label(app, row, col, &used);
                 let text = pad_text(&truncate(&label, cell_w), cell_w, "center");
                 frame.put(ry, cx, &text, style);
                 frame.add_hotspot(cx, ry, cell_w, 1, format!("tester.{row}.{col}"));
@@ -2789,8 +2793,17 @@ impl Page for TesterPage {
 }
 
 impl TesterPage {
-    fn matrix_key_label(&self, app: &App, row: usize, col: usize) -> String {
+    fn matrix_key_label(
+        &self,
+        app: &App,
+        row: usize,
+        col: usize,
+        used: &HashSet<(i32, i32)>,
+    ) -> String {
         if app.keymap.is_empty() || !app.valid() {
+            return String::new();
+        }
+        if !used.contains(&(row as i32, col as i32)) {
             return String::new();
         }
         let layer = app

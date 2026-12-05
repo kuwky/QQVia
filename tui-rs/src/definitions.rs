@@ -2,7 +2,7 @@
 // Copyright (C) 2026 QQVia contributors
 // SPDX-License-Identifier: MIT
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -182,6 +182,20 @@ impl Layout {
 
     pub fn max_group(&self) -> i32 {
         self.option_keys.keys().copied().max().unwrap_or(-1)
+    }
+
+    /// Matrix positions that the layout currently maps to physical keys.
+    /// Unused positions can still hold stale values in firmware keymaps, so
+    /// the matrix tester must not label them.
+    pub fn visible_matrix_positions(
+        &self,
+        selected: &HashMap<usize, usize>,
+    ) -> HashSet<(i32, i32)> {
+        self.visible_keys(selected)
+            .into_iter()
+            .filter(|key| key.is_matrix_key())
+            .map(|key| (key.row, key.col))
+            .collect()
     }
 }
 
