@@ -135,13 +135,26 @@ class KeyboardCanvas:
         height = max(0.1, layout.height)
         avail_w = max(1, rw - 2)
         avail_h = max(1, rh - 1)
-        scale_x = min(avail_w / width, (avail_h * 2.0) / height)
-        scale_x = max(1.2, scale_x)
-        scale_y = scale_x * 0.5
+        # Snap the layout grid to whole character cells so every 1u key has
+        # exactly the same height and width.  Without this, fractional unit
+        # positions turn into 3- or 4-row caps depending on rounding, which
+        # made some rows look squashed and others stretched.
+        cap_h = int(avail_h / height)
+        unit_w = int(avail_w / width)
+        cap_h = max(2, min(5, cap_h, unit_w))
+        unit_w = max(3, min(unit_w, cap_h * 2))
+        scale_y = float(cap_h)
+        scale_x = float(unit_w)
         used_w = width * scale_x
         used_h = height * scale_y
-        off_x = rx + max(0.0, (rw - used_w) * 0.5)
-        off_y = ry + max(0.0, (rh - used_h) * 0.5)
+        off_x = rx + max(0, int((rw - used_w) * 0.5))
+        off_y = ry + max(0, int((rh - used_h) * 0.5))
+
+        def snap(value: float) -> int:
+            # Round half up rather than Python's banker's rounding: at an odd
+            # unit width, adjacent 1u keys would otherwise alternate between
+            # 6- and 8-column caps.
+            return int(math.floor(value + 0.5))
 
         visible = layout.visible_keys(options)
         custom_names = self.app.definition.custom_keycode_names() if self.app.definition else []
@@ -153,10 +166,10 @@ class KeyboardCanvas:
             if not key.is_matrix_key() and not key.is_encoder():
                 continue
             min_x, min_y, max_x, max_y = key.bounds()
-            x0 = int(math.floor(off_x + min_x * scale_x))
-            y0 = int(math.floor(off_y + min_y * scale_y))
-            x1 = int(math.floor(off_x + max_x * scale_x)) - 1
-            y1 = int(math.floor(off_y + max_y * scale_y)) - 1
+            x0 = snap(off_x + min_x * scale_x)
+            y0 = snap(off_y + min_y * scale_y)
+            x1 = snap(off_x + max_x * scale_x) - 1
+            y1 = snap(off_y + max_y * scale_y) - 1
             x0 = max(rx, min(rx + rw - 1, x0))
             y0 = max(ry, min(ry + rh - 1, y0))
             x1 = max(x0 + 1, min(rx + rw - 1, x1))
@@ -242,6 +255,14 @@ class KeyboardCanvas:
             screen.fill(y, x, h, w, " ", style)
             if labels and w >= 1:
                 screen.put(y, x, pad_text(labels[0], w, "center"), style)
+            return
+
+        if h == 2:
+            # Tiny terminals: skip the frame so the legend stays readable
+            # instead of disappearing into an empty interior.
+            screen.fill(y, x, h, w, " ", style)
+            label = labels[0] if labels else ""
+            screen.put(y, x, pad_text(truncate(label, w), w, "center"), style)
             return
 
         screen.fill(y, x, h, w, " ", style)

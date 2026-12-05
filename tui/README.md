@@ -12,6 +12,9 @@ touch the Qt application, the `main` branch, or the released AppImages.
 
 - **Mouse first:** clickable tabs, layer pills, keycaps, buttons, layout
   choices, menu controls and list rows, plus scroll-wheel support.
+- **Respects your terminal theme:** foreground, background and accents come
+  from the terminal's default colours and ANSI palette, not hard-coded
+  256-colour values.
 - **No heavy dependencies:** Python 3 standard library only (`curses`, `json`,
   `os`, `select`, `struct`). No pip packages, no Qt, no WebEngine.
 - **No network, no tray icon:** everything is local and file-based.

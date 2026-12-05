@@ -145,75 +145,52 @@ class Theme:
         return curses.color_pair(pair) | attr
 
     def _build(self) -> None:
+        dim = getattr(curses, "A_DIM", 0)
+        # Theme-native styles: emphasis comes from attributes, so the UI
+        # inherits the terminal's own foreground/background and ANSI palette.
+        base: Dict[str, int] = {
+            "text": 0,
+            "dim": dim,
+            "border": dim,
+            "title": curses.A_BOLD,
+            "accent": curses.A_BOLD,
+            "good": curses.A_BOLD,
+            "warn": curses.A_BOLD,
+            "bad": curses.A_BOLD,
+            "selected": curses.A_REVERSE | curses.A_BOLD,
+            "selected_dim": curses.A_REVERSE,
+            "key_alpha": 0,
+            "key_mod": curses.A_BOLD,
+            "key_accent": curses.A_BOLD,
+            "key_selected": curses.A_REVERSE | curses.A_BOLD,
+            "pressed": curses.A_REVERSE,
+            "field": curses.A_REVERSE,
+            "focused": curses.A_REVERSE | curses.A_BOLD,
+            "tab_active": curses.A_REVERSE | curses.A_BOLD,
+            "tab_inactive": dim,
+            "group": curses.A_BOLD,
+            "bar_fill": curses.A_REVERSE,
+            "bar_empty": dim,
+            "shadow": dim,
+            "header": curses.A_REVERSE,
+            "orange": curses.A_BOLD,
+        }
         if not self.color:
-            self._styles = {
-                "text": 0,
-                "dim": curses.A_DIM if hasattr(curses, "A_DIM") else 0,
-                "border": curses.A_DIM if hasattr(curses, "A_DIM") else 0,
-                "title": curses.A_BOLD,
-                "accent": curses.A_BOLD,
-                "good": curses.A_BOLD,
-                "warn": curses.A_BOLD,
-                "bad": curses.A_BOLD,
-                "selected": curses.A_REVERSE | curses.A_BOLD,
-                "selected_dim": curses.A_REVERSE,
-                "key_alpha": 0,
-                "key_mod": curses.A_BOLD,
-                "key_accent": curses.A_BOLD,
-                "key_selected": curses.A_REVERSE | curses.A_BOLD,
-                "pressed": curses.A_REVERSE | curses.A_BOLD,
-                "field": curses.A_REVERSE,
-                "focused": curses.A_REVERSE | curses.A_BOLD,
-                "tab_active": curses.A_REVERSE | curses.A_BOLD,
-                "tab_inactive": curses.A_DIM if hasattr(curses, "A_DIM") else 0,
-                "group": curses.A_BOLD,
-                "bar_fill": curses.A_REVERSE,
-                "bar_empty": 0,
-                "shadow": curses.A_DIM if hasattr(curses, "A_DIM") else 0,
-                "header": curses.A_REVERSE,
-            }
+            self._styles = base
             return
 
-        white = 252 if self.extended else curses.COLOR_WHITE
-        grey = 245 if self.extended else curses.COLOR_WHITE
-        dark = 240 if self.extended else curses.COLOR_BLUE
-        cyan = 51 if self.extended else curses.COLOR_CYAN
-        magenta = 213 if self.extended else curses.COLOR_MAGENTA
-        green = 114 if self.extended else curses.COLOR_GREEN
-        yellow = 221 if self.extended else curses.COLOR_YELLOW
-        red = 203 if self.extended else curses.COLOR_RED
-        blue = 75 if self.extended else curses.COLOR_BLUE
-        black = 16 if self.extended else curses.COLOR_BLACK
+        # Only the terminal's basic ANSI colours are used for semantic states
+        # and key categories.  Everything else stays on the default colours.
         bg = -1 if self.extended else curses.COLOR_BLACK
-        key_bg = 235 if self.extended else bg
-
-        self._styles = {
-            "text": self._pair(white, bg),
-            "dim": self._pair(grey, bg),
-            "border": self._pair(dark, bg),
-            "title": self._pair(cyan, bg, curses.A_BOLD),
-            "accent": self._pair(cyan, bg, curses.A_BOLD),
-            "good": self._pair(green, bg),
-            "warn": self._pair(yellow, bg),
-            "bad": self._pair(red, bg),
-            "selected": self._pair(black, cyan, curses.A_BOLD),
-            "selected_dim": self._pair(white, 238 if self.extended else curses.COLOR_BLUE),
-            "key_alpha": self._pair(white, key_bg),
-            "key_mod": self._pair(blue, key_bg),
-            "key_accent": self._pair(magenta, key_bg),
-            "key_selected": self._pair(black, cyan, curses.A_BOLD),
-            "pressed": self._pair(black, green, curses.A_BOLD),
-            "field": self._pair(white, 236 if self.extended else curses.COLOR_BLUE),
-            "focused": self._pair(white, 24 if self.extended else curses.COLOR_BLUE, curses.A_BOLD),
-            "tab_active": self._pair(black, cyan, curses.A_BOLD),
-            "tab_inactive": self._pair(grey, bg),
-            "group": self._pair(magenta, bg, curses.A_BOLD),
-            "bar_fill": self._pair(black, cyan, curses.A_BOLD),
-            "bar_empty": self._pair(dark, bg),
-            "shadow": self._pair(238 if self.extended else dark, bg),
-            "header": self._pair(white, 236 if self.extended else curses.COLOR_BLUE),
-            "orange": self._pair(215 if self.extended else curses.COLOR_YELLOW, bg),
-        }
+        base.update({
+            "good": self._pair(curses.COLOR_GREEN, bg),
+            "warn": self._pair(curses.COLOR_YELLOW, bg),
+            "bad": self._pair(curses.COLOR_RED, bg),
+            "key_mod": self._pair(curses.COLOR_BLUE, bg),
+            "key_accent": self._pair(curses.COLOR_CYAN, bg),
+            "orange": self._pair(curses.COLOR_YELLOW, bg),
+        })
+        self._styles = base
 
     def __getitem__(self, name: str) -> int:
         return self._styles.get(name, 0)
