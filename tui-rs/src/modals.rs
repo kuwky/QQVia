@@ -1204,8 +1204,11 @@ LIGHTING & CUSTOM
   Wheel           Adjust the focused value or scroll
 
 TESTER
-  P               Pause / resume matrix polling
-  R               Clear the pressed keys
+  The tester starts paused when you open the page.
+  P               Resume polling (when paused)
+  R               Clear the tested marks (when paused)
+  Pause button    Stop a running test; keyboard shortcuts are ignored
+                  while the test is live, so every key can be tested.
 
 SETTINGS
   Arrows / Enter  Choose an action

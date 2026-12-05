@@ -29,6 +29,11 @@ pub trait Page {
     fn on_wheel(&mut self, direction: i32, mx: i32, my: i32, app: &mut App) -> bool;
     fn on_enter(&mut self, _app: &mut App) {}
     fn poll(&mut self, _app: &mut App) {}
+    /// Return true when the page is actively using the keyboard itself and
+    /// global shortcuts must not fire (for example a running matrix test).
+    fn captures_keyboard(&self, _app: &App) -> bool {
+        false
+    }
     fn hints(&self) -> String {
         MODS_TEXT.to_string()
     }
@@ -2520,26 +2525,29 @@ impl TesterPage {
         Self {
             pressed: HashSet::new(),
             tested: HashSet::new(),
-            paused: false,
+            paused: true,
             last_poll: None,
             error: String::new(),
         }
     }
 
     fn toggle_pause(&mut self, app: &mut App) {
-        self.paused = !self.paused;
-        if !self.paused {
+        if self.paused {
+            if !app.connected() || !app.valid() {
+                app.set_status("Connect a keyboard with a definition first.", "warn");
+                return;
+            }
+            self.paused = false;
             self.error.clear();
             self.last_poll = None;
+            app.set_status(
+                "Matrix test running. Keyboard shortcuts are ignored.",
+                "info",
+            );
+        } else {
+            self.paused = true;
+            app.set_status("Matrix test paused.", "info");
         }
-        app.set_status(
-            if self.paused {
-                "Matrix test paused."
-            } else {
-                "Matrix test running."
-            },
-            "info",
-        );
     }
 
     fn clear_pressed(&mut self) {
@@ -2553,11 +2561,16 @@ impl Page for TesterPage {
         "Tester"
     }
 
-    fn on_enter(&mut self, _app: &mut App) {
+    fn on_enter(&mut self, app: &mut App) {
+        self.paused = true;
         self.pressed.clear();
         self.tested.clear();
         self.error.clear();
         self.last_poll = None;
+        app.set_status(
+            "Matrix test paused. Press P or click Resume to start.",
+            "info",
+        );
     }
 
     fn poll(&mut self, app: &mut App) {
@@ -2572,6 +2585,7 @@ impl Page for TesterPage {
         }
         self.last_poll = Some(now);
         if app.client.is_none() || !app.valid() || !app.connected() {
+            self.paused = true;
             return;
         }
         let rows = app.rows;
@@ -2695,12 +2709,12 @@ impl Page for TesterPage {
         }
         let grid_h = app.rows as i32 * cell_h;
         if grid_y + grid_h < y + h {
-            frame.put(
-                y + h - 2,
-                x + 2,
-                "Keys stay lit after release · P pause · R clear",
-                "dim",
-            );
+            let help = if self.paused {
+                "Keys stay lit after release · P resume · R clear"
+            } else {
+                "Keyboard input ignored · click Pause to stop"
+            };
+            frame.put(y + h - 2, x + 2, help, "dim");
         }
         let button_y = y + h - 2;
         let pause_w = 13;
@@ -2721,6 +2735,11 @@ impl Page for TesterPage {
     }
 
     fn handle_key(&mut self, key: &Key, app: &mut App) -> bool {
+        if !self.paused {
+            // While the matrix is live, every keystroke belongs to the test.
+            // Pause with the on-screen button so no key is swallowed here.
+            return true;
+        }
         match key {
             Key::Char('p') | Key::Char('P') => {
                 self.toggle_pause(app);
@@ -2753,7 +2772,15 @@ impl Page for TesterPage {
     }
 
     fn hints(&self) -> String {
-        "Press keys · lit keys stay marked · P pause/resume · R clear · 8 Hz".to_string()
+        if self.paused {
+            "P resume · R clear · lit keys stay marked · 8 Hz".to_string()
+        } else {
+            "Keyboard input ignored · click Pause to stop".to_string()
+        }
+    }
+
+    fn captures_keyboard(&self, app: &App) -> bool {
+        !self.paused && app.connected() && app.valid()
     }
 
     fn as_any_mut(&mut self) -> &mut dyn Any {

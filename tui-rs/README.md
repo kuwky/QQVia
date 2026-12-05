@@ -81,7 +81,7 @@ QQVIA_ROOT=/path/to/qqvia ./target/release/qqvia-tui --demo
 | Picker | Type to filter · `Enter` assign · `Tab` group · `Ctrl+E` advanced · `Esc` cancel |
 | Macros | `Tab` focus · `Ctrl+S` apply · `F4` insert keycode · `C` clear · `R` revert |
 | Lighting | Arrows move/adjust · `Enter` activate · wheel adjusts the focused control |
-| Tester | `P` pause · `R` clear |
+| Tester | Starts paused · `P` resume · `R` clear · running test ignores keyboard shortcuts |
 | Settings | Arrows move · `Enter` run |
 
 Mouse: click tabs, keycaps, buttons, choices and list rows. Double-click a
@@ -106,7 +106,9 @@ or cycles dropdowns on the Lighting page.
   ranges, dropdowns, toggles, colors, buttons, keycodes and text labels,
   honoring `showIf`.
 - **Tester** — live matrix view that highlights pressed keys and keeps every
-  key lit after release, so you can check the whole matrix at a glance.
+  key lit after release, so you can check the whole matrix at a glance. The
+  test starts paused; while it runs, keyboard shortcuts are ignored and the
+  on-screen Pause button stops polling.
 - **Settings** — device info, definition import, reset keymap/EEPROM,
   bootloader jump, layout save/load, protocol log and help.
 

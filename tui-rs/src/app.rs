@@ -1127,6 +1127,14 @@ impl App {
         handled
     }
 
+    fn page_captures_keyboard(&self) -> bool {
+        if self.pages.is_empty() {
+            return false;
+        }
+        let index = self.page_index.min(self.pages.len() - 1);
+        self.pages[index].captures_keyboard(self)
+    }
+
     fn dispatch_modal_key(&mut self, key: &Key) -> bool {
         let Some(mut modal) = self.modals.pop() else {
             return false;
@@ -1140,6 +1148,12 @@ impl App {
     }
 
     pub fn handle_key(&mut self, key: Key) {
+        if self.modals.is_empty() && self.page_captures_keyboard() {
+            // A running matrix test owns the keyboard, so shortcuts such as
+            // digits, Tab, F-keys or Ctrl+Q cannot steal the tested key.
+            self.page_key(&key);
+            return;
+        }
         if key == Key::Ctrl('q') {
             self.running = false;
             return;
