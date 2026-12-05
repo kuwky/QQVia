@@ -1012,12 +1012,12 @@ impl App {
                 }
             }
             PickTarget::MacroInsert { .. } => {
-                if self.pages.len() > 2 {
-                    let mut page = self.pages.remove(2);
+                if let Some(index) = self.pages.iter().position(|page| page.name() == "Macros") {
+                    let mut page = self.pages.remove(index);
                     if let Some(macros) = page.as_any_mut().downcast_mut::<MacrosPage>() {
                         macros.apply_macro_insert(self, value);
                     }
-                    self.pages.insert(2, page);
+                    self.pages.insert(index, page);
                 }
             }
             PickTarget::Lighting { control } => {
@@ -1315,10 +1315,10 @@ impl App {
         if !self.modals.is_empty() {
             return;
         }
-        if self.page_index == 4 && self.pages.len() > 4 {
-            let mut page = self.pages.remove(4);
+        if let Some(index) = self.pages.iter().position(|page| page.name() == "Tester") {
+            let mut page = self.pages.remove(index);
             page.poll(self);
-            self.pages.insert(4, page);
+            self.pages.insert(index, page);
         }
     }
 

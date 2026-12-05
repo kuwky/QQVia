@@ -289,6 +289,10 @@ pub struct KeymapPage {
     pub selection: Option<Selection>,
     pub items: Vec<KeyItem>,
     pub layer: usize,
+    pub options_focus: usize,
+    pub options_offset: i32,
+    pub options_active: bool,
+    pub options_rect: Option<Rect>,
 }
 
 impl KeymapPage {
@@ -297,6 +301,10 @@ impl KeymapPage {
             selection: None,
             items: Vec::new(),
             layer: 0,
+            options_focus: 0,
+            options_offset: 0,
+            options_active: false,
+            options_rect: None,
         }
     }
 
@@ -447,6 +455,223 @@ impl KeymapPage {
                 selection.direction = direction;
             }
         }
+    }
+
+    fn layout_groups(&self, app: &App) -> usize {
+        if app.valid() {
+            layout_group_count(&app.definition)
+        } else {
+            0
+        }
+    }
+
+    fn set_layout_choice(&mut self, group: usize, choice: i32, app: &mut App) {
+        if !app.connected() || !app.valid() {
+            return;
+        }
+        let choices = layout_choice_count(&app.definition, group) as i32;
+        if choices <= 0 {
+            return;
+        }
+        let choice = choice.clamp(0, choices - 1) as usize;
+        app.options.insert(group, choice);
+        let packed = pack_layout_options(&app.definition, &app.options);
+        let client = app.client.as_mut();
+        match client {
+            Some(client) => match client.write_layout_options(packed) {
+                Ok(()) => {
+                    let labels = &app.definition.layout_labels[group];
+                    let label = labels
+                        .get(choice + 1)
+                        .cloned()
+                        .unwrap_or_else(|| choice.to_string());
+                    app.set_status(&format!("{}: {label}", labels[0]), "ok");
+                }
+                Err(error) => app.set_status(&error.0, "bad"),
+            },
+            None => {}
+        }
+    }
+
+    fn cycle_layout(&mut self, group: usize, delta: i32, app: &mut App) {
+        let choices = layout_choice_count(&app.definition, group) as i32;
+        if choices <= 0 {
+            return;
+        }
+        let current = *app.options.get(&group).unwrap_or(&0) as i32;
+        self.set_layout_choice(group, (current + delta).rem_euclid(choices), app);
+    }
+
+    fn render_layout_options(&mut self, frame: &mut Frame, rect: Rect, groups: usize, app: &App) {
+        let (x, y, w, h) = rect;
+        let title = if self.options_active {
+            "Layout options · ←→ change · O back"
+        } else {
+            "Layout options · O"
+        };
+        frame.boxed(
+            y,
+            x,
+            h,
+            w,
+            "border",
+            title,
+            if self.options_active {
+                "accent"
+            } else {
+                "title"
+            },
+        );
+        let body_y = y + 1;
+        let body_h = (h - 2).max(1);
+        // When the panel is very short, put the title and its choices on one
+        // row per group instead of hiding the choices entirely.
+        let compact = body_h < groups as i32 * 2;
+        let row_h = if compact { 1 } else { 2 };
+        let total = groups as i32 * row_h;
+        self.options_focus = self.options_focus.min(groups.saturating_sub(1));
+        self.options_offset = self.options_offset.clamp(0, (total - body_h).max(0));
+        for group in 0..groups {
+            let row_index = group as i32 * row_h - self.options_offset;
+            if row_index + row_h <= 0 {
+                continue;
+            }
+            let ry = body_y + row_index;
+            if ry >= body_y + body_h {
+                break;
+            }
+            let labels = &app.definition.layout_labels[group];
+            let title = labels
+                .first()
+                .cloned()
+                .unwrap_or_else(|| format!("Group {group}"));
+            let title_text = if compact {
+                truncate(&title, (w / 2).max(4))
+            } else {
+                truncate(&title, w - 4)
+            };
+            if ry >= body_y {
+                frame.put(
+                    ry,
+                    x + 2,
+                    &title_text,
+                    if group == self.options_focus {
+                        "accent"
+                    } else {
+                        "text"
+                    },
+                );
+                frame.add_hotspot(x + 1, ry, w - 2, 1, format!("layout.row.{group}"));
+            }
+            let choice_y = if compact { ry } else { ry + 1 };
+            if compact || choice_y < body_y + body_h {
+                let mut px = if compact {
+                    x + 2 + text_width(&title_text) as i32 + 1
+                } else {
+                    x + 2
+                };
+                let current = *app.options.get(&group).unwrap_or(&0) as i32;
+                for choice in 0..labels.len().saturating_sub(1) {
+                    let text = labels
+                        .get(choice + 1)
+                        .cloned()
+                        .unwrap_or_else(|| choice.to_string());
+                    let label = format!(" {text} ");
+                    let bw = (text_width(&label) as i32).max(5);
+                    if px + bw >= x + w - 1 {
+                        break;
+                    }
+                    frame.put(
+                        choice_y,
+                        px,
+                        &pad_text(&label, bw, "left"),
+                        if choice as i32 == current {
+                            "selected"
+                        } else {
+                            "field"
+                        },
+                    );
+                    frame.add_hotspot(px, choice_y, bw, 1, format!("layout.{group}.{choice}"));
+                    px += bw + 1;
+                }
+            }
+        }
+        frame.scrollbar(
+            body_y,
+            x + w - 2,
+            body_h,
+            self.options_offset,
+            total,
+            body_h,
+            "accent",
+        );
+    }
+
+    fn handle_layout_key(&mut self, key: &Key, app: &mut App) -> bool {
+        let groups = self.layout_groups(app);
+        if groups == 0 {
+            self.options_active = false;
+            return false;
+        }
+        match key {
+            Key::Esc | Key::Char('o') | Key::Char('O') => {
+                self.options_active = false;
+                true
+            }
+            Key::Up => {
+                self.options_focus = self.options_focus.saturating_sub(1);
+                self.options_offset = self.options_offset.min(self.options_focus as i32 * 2);
+                true
+            }
+            Key::Down => {
+                self.options_focus = (self.options_focus + 1).min(groups - 1);
+                true
+            }
+            Key::Left => {
+                self.cycle_layout(self.options_focus, -1, app);
+                true
+            }
+            Key::Right | Key::Enter => {
+                self.cycle_layout(self.options_focus, 1, app);
+                true
+            }
+            Key::PageUp => {
+                self.options_offset = (self.options_offset - 4).max(0);
+                true
+            }
+            Key::PageDown => {
+                self.options_offset += 4;
+                true
+            }
+            // While the options are focused, keep stray keys from editing
+            // the selected key underneath.
+            _ => true,
+        }
+    }
+
+    fn handle_layout_hotspot(&mut self, id: &str, app: &mut App) -> bool {
+        if let Some(rest) = id.strip_prefix("layout.row.") {
+            if let Ok(group) = rest.parse::<usize>() {
+                let groups = self.layout_groups(app);
+                self.options_focus = group.min(groups.saturating_sub(1));
+                self.options_active = true;
+                return true;
+            }
+        }
+        if let Some(rest) = id.strip_prefix("layout.") {
+            let parts: Vec<&str> = rest.split('.').collect();
+            if parts.len() == 2 {
+                if let (Ok(group), Ok(choice)) =
+                    (parts[0].parse::<usize>(), parts[1].parse::<i32>())
+                {
+                    self.options_focus = group;
+                    self.options_active = true;
+                    self.set_layout_choice(group, choice, app);
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     fn move_selection(&mut self, direction: &str) {
@@ -601,6 +826,14 @@ impl Page for KeymapPage {
 
     fn on_enter(&mut self, app: &mut App) {
         self.layer = self.layer.min(app.layer_count.saturating_sub(1));
+        self.options_active = false;
+        let groups = self.layout_groups(app);
+        if groups == 0 {
+            self.options_focus = 0;
+            self.options_offset = 0;
+        } else {
+            self.options_focus = self.options_focus.min(groups - 1);
+        }
     }
 
     fn render(&mut self, frame: &mut Frame, rect: Rect, app: &App) {
@@ -672,6 +905,19 @@ impl Page for KeymapPage {
         }
         frame.put(y, x + w - 19, "S save · L load", "dim");
 
+        let groups = self.layout_groups(app);
+        let options_h = if groups > 0 {
+            (groups as i32 * 2 + 2).min((h - 6).max(3))
+        } else {
+            0
+        };
+        let options_y = y + h - options_h;
+        let key_h = if options_h > 0 {
+            (h - options_h - 3).max(3)
+        } else {
+            h - 2
+        };
+
         let sidebar_w = if w >= 104 {
             30
         } else if w >= 86 {
@@ -680,7 +926,7 @@ impl Page for KeymapPage {
             0
         };
         let key_area_w = w - sidebar_w - if sidebar_w > 0 { 2 } else { 0 };
-        let key_rect = (x, y + 2, key_area_w, h - 2);
+        let key_rect = (x, y + 2, key_area_w, key_h);
         let keymap = app
             .keymap
             .get(self.layer)
@@ -700,9 +946,22 @@ impl Page for KeymapPage {
         self.ensure_selection();
 
         if sidebar_w > 0 {
-            self.render_sidebar(frame, (x + key_area_w + 2, y + 1, sidebar_w, h - 1), app);
+            self.render_sidebar(
+                frame,
+                (x + key_area_w + 2, y + 1, sidebar_w, key_h + 1),
+                app,
+            );
         } else {
-            self.render_compact(frame, (x, y + h - 2, w, 2), app);
+            self.render_compact(frame, (x, y + key_h, w, 2), app);
+        }
+
+        self.options_rect = if groups > 0 {
+            Some((x, options_y, w, options_h))
+        } else {
+            None
+        };
+        if let Some(rect) = self.options_rect {
+            self.render_layout_options(frame, rect, groups, app);
         }
     }
 
@@ -710,7 +969,20 @@ impl Page for KeymapPage {
         if app.layer_count == 0 {
             return false;
         }
+        if self.options_active {
+            return self.handle_layout_key(key, app);
+        }
         match key {
+            Key::Char('o') | Key::Char('O') => {
+                let groups = self.layout_groups(app);
+                if groups > 0 {
+                    self.options_focus = self.options_focus.min(groups - 1);
+                    self.options_active = true;
+                } else {
+                    app.set_status("This keyboard has no layout options.", "info");
+                }
+                true
+            }
             Key::Left => {
                 self.move_selection("left");
                 true
@@ -772,6 +1044,9 @@ impl Page for KeymapPage {
     }
 
     fn handle_hotspot(&mut self, id: &str, double: bool, app: &mut App) -> bool {
+        if id.starts_with("layout.") {
+            return self.handle_layout_hotspot(id, app);
+        }
         if let Some(rest) = id.strip_prefix("key.") {
             let parts: Vec<&str> = rest.split('.').collect();
             if parts.len() == 3 {
@@ -783,6 +1058,7 @@ impl Page for KeymapPage {
                     .iter()
                     .find(|item| item.row == row && item.col == col && item.encoder == encoder);
                 if let Some(item) = item.cloned() {
+                    self.options_active = false;
                     self.select_item(&item, None);
                     if double {
                         self.open_picker(app);
@@ -830,306 +1106,30 @@ impl Page for KeymapPage {
         }
     }
 
-    fn on_wheel(&mut self, direction: i32, _mx: i32, _my: i32, app: &mut App) -> bool {
+    fn on_wheel(&mut self, direction: i32, mx: i32, my: i32, app: &mut App) -> bool {
+        if let Some((x, y, w, h)) = self.options_rect {
+            if mx >= x && mx < x + w && my >= y && my < y + h {
+                let groups = self.layout_groups(app) as i32;
+                let body_h = (h - 2).max(1);
+                let row_h = if body_h < groups * 2 { 1 } else { 2 };
+                let total = groups * row_h;
+                self.options_offset =
+                    (self.options_offset + direction * 2).clamp(0, (total - body_h).max(0));
+                return true;
+            }
+        }
         let target = self.layer as i32 + direction;
         self.set_layer(target, app);
         true
     }
 
     fn hints(&self) -> String {
-        "↑↓←→ select · Enter keycode · A advanced · C clear · [ ] layer · D encoder · S/L file"
-            .to_string()
-    }
-
-    fn as_any_mut(&mut self) -> &mut dyn Any {
-        self
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Layout page
-// ---------------------------------------------------------------------------
-
-pub struct LayoutPage {
-    pub offset: i32,
-    pub focus: usize,
-}
-
-impl LayoutPage {
-    pub fn new() -> Self {
-        Self {
-            offset: 0,
-            focus: 0,
-        }
-    }
-
-    fn groups(&self, app: &App) -> usize {
-        if app.valid() {
-            layout_group_count(&app.definition)
+        if self.options_active {
+            "↑↓ group · ←→ change · Enter cycle · O/Esc back".to_string()
         } else {
-            0
+            "↑↓←→ select · Enter keycode · A advanced · C clear · [ ] layer · D encoder · S/L file"
+                .to_string()
         }
-    }
-
-    fn set_choice(&mut self, group: usize, choice: i32, app: &mut App) {
-        if !app.connected() || !app.valid() {
-            return;
-        }
-        let choices = layout_choice_count(&app.definition, group) as i32;
-        if choices <= 0 {
-            return;
-        }
-        let choice = choice.clamp(0, choices - 1) as usize;
-        app.options.insert(group, choice);
-        let packed = pack_layout_options(&app.definition, &app.options);
-        let client = app.client.as_mut();
-        match client {
-            Some(client) => match client.write_layout_options(packed) {
-                Ok(()) => {
-                    let labels = &app.definition.layout_labels[group];
-                    let label = labels
-                        .get(choice + 1)
-                        .cloned()
-                        .unwrap_or_else(|| choice.to_string());
-                    app.set_status(&format!("{}: {label}", labels[0]), "ok");
-                }
-                Err(error) => app.set_status(&error.0, "bad"),
-            },
-            None => {}
-        }
-    }
-
-    fn cycle(&mut self, group: usize, delta: i32, app: &mut App) {
-        let choices = layout_choice_count(&app.definition, group) as i32;
-        if choices <= 0 {
-            return;
-        }
-        let current = *app.options.get(&group).unwrap_or(&0) as i32;
-        self.set_choice(group, (current + delta).rem_euclid(choices), app);
-    }
-
-    fn render_options(&mut self, frame: &mut Frame, rect: Rect, groups: usize, app: &App) {
-        let (x, y, w, h) = rect;
-        frame.boxed(y, x, h, w, "border", "Layout options", "title");
-        let body_y = y + 1;
-        let body_h = h - 2;
-        let row_h = 2;
-        let total = groups as i32 * row_h;
-        self.offset = self.offset.clamp(0, (total - body_h).max(0));
-        for group in 0..groups {
-            let row_index = group as i32 * row_h - self.offset;
-            if row_index + row_h <= 0 {
-                continue;
-            }
-            let ry = body_y + row_index;
-            if ry >= body_y + body_h {
-                break;
-            }
-            let labels = &app.definition.layout_labels[group];
-            let title = labels
-                .first()
-                .cloned()
-                .unwrap_or_else(|| format!("Group {group}"));
-            if ry >= body_y {
-                frame.put(
-                    ry,
-                    x + 2,
-                    &truncate(&title, w - 4),
-                    if group == self.focus {
-                        "accent"
-                    } else {
-                        "text"
-                    },
-                );
-                frame.add_hotspot(x + 1, ry, w - 2, 1, format!("layout.row.{group}"));
-            }
-            if ry + 1 < body_y + body_h {
-                let mut px = x + 2;
-                let current = *app.options.get(&group).unwrap_or(&0) as i32;
-                for choice in 0..labels.len().saturating_sub(1) {
-                    let text = labels
-                        .get(choice + 1)
-                        .cloned()
-                        .unwrap_or_else(|| choice.to_string());
-                    let label = format!(" {text} ");
-                    let bw = (text_width(&label) as i32).max(5);
-                    if px + bw >= x + w - 1 {
-                        break;
-                    }
-                    frame.put(
-                        ry + 1,
-                        px,
-                        &pad_text(&label, bw, "left"),
-                        if choice as i32 == current {
-                            "selected"
-                        } else {
-                            "field"
-                        },
-                    );
-                    frame.add_hotspot(px, ry + 1, bw, 1, format!("layout.{group}.{choice}"));
-                    px += bw + 1;
-                }
-            }
-        }
-        frame.scrollbar(
-            body_y,
-            x + w - 2,
-            body_h,
-            self.offset,
-            total,
-            body_h,
-            "accent",
-        );
-    }
-}
-
-impl Page for LayoutPage {
-    fn name(&self) -> &'static str {
-        "Layout"
-    }
-
-    fn render(&mut self, frame: &mut Frame, rect: Rect, app: &App) {
-        let (x, y, w, h) = rect;
-        frame.put(y, x, "Layout", "title");
-        if !app.connected() {
-            frame.put(
-                y + 2,
-                x,
-                "Connect a keyboard to preview its physical layout.",
-                "dim",
-            );
-            return;
-        }
-        if !app.valid() {
-            let error = if app.definition.error.is_empty() {
-                "No definition.".to_string()
-            } else {
-                app.definition.error.clone()
-            };
-            frame.put(y + 2, x, &truncate(&error, w), "bad");
-            return;
-        }
-
-        let groups = self.groups(app);
-        let mut options_rect: Option<Rect> = None;
-        let preview_rect: Rect;
-        if groups > 0 {
-            // Preview on top, options stacked underneath. Size the options
-            // box to its content so the preview keeps the remaining space.
-            let desired_options = groups as i32 * 2 + 2;
-            let available = (h - 3).max(3);
-            let options_h = desired_options.min((available - 3).max(3)).min(available);
-            let preview_h = (available - options_h).max(3);
-            preview_rect = (x, y + 2, w, preview_h);
-            options_rect = Some((x, y + 2 + preview_h + 1, w, options_h));
-        } else {
-            preview_rect = (x, y + 2, w, h - 2);
-        }
-
-        frame.boxed(
-            preview_rect.1,
-            preview_rect.0,
-            preview_rect.3,
-            preview_rect.2,
-            "border",
-            "Preview",
-            "title",
-        );
-        let inner = (
-            preview_rect.0 + 1,
-            preview_rect.1 + 1,
-            (preview_rect.2 - 2).max(1),
-            (preview_rect.3 - 2).max(1),
-        );
-        let keymap = app.keymap.first().map(|v| v.as_slice()).unwrap_or(&[]);
-        KeyboardCanvas::render(
-            frame,
-            inner,
-            app,
-            &app.definition.layout,
-            keymap,
-            0,
-            None,
-            false,
-            None,
-        );
-
-        if groups == 0 {
-            frame.put(y + h - 1, x, "This keyboard has no layout options.", "dim");
-            return;
-        }
-        if let Some(options_rect) = options_rect {
-            self.render_options(frame, options_rect, groups, app);
-        }
-    }
-
-    fn handle_key(&mut self, key: &Key, app: &mut App) -> bool {
-        let groups = self.groups(app);
-        if groups == 0 {
-            return false;
-        }
-        match key {
-            Key::Up => {
-                self.focus = self.focus.saturating_sub(1);
-                self.offset = self.offset.min(self.focus as i32 * 2);
-                true
-            }
-            Key::Down => {
-                self.focus = (self.focus + 1).min(groups - 1);
-                true
-            }
-            Key::Left => {
-                self.cycle(self.focus, -1, app);
-                true
-            }
-            Key::Right => {
-                self.cycle(self.focus, 1, app);
-                true
-            }
-            Key::Enter => {
-                self.cycle(self.focus, 1, app);
-                true
-            }
-            Key::PageUp => {
-                self.offset = (self.offset - 4).max(0);
-                true
-            }
-            Key::PageDown => {
-                self.offset += 4;
-                true
-            }
-            _ => false,
-        }
-    }
-
-    fn handle_hotspot(&mut self, id: &str, _double: bool, app: &mut App) -> bool {
-        if let Some(rest) = id.strip_prefix("layout.row.") {
-            if let Ok(group) = rest.parse::<usize>() {
-                self.focus = group.min(self.groups(app).saturating_sub(1));
-                return true;
-            }
-        }
-        if let Some(rest) = id.strip_prefix("layout.") {
-            let parts: Vec<&str> = rest.split('.').collect();
-            if parts.len() == 2 {
-                if let (Ok(group), Ok(choice)) =
-                    (parts[0].parse::<usize>(), parts[1].parse::<i32>())
-                {
-                    self.set_choice(group, choice, app);
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    fn on_wheel(&mut self, direction: i32, _mx: i32, _my: i32, _app: &mut App) -> bool {
-        self.offset = (self.offset + direction * 2).max(0);
-        true
-    }
-
-    fn hints(&self) -> String {
-        "↑↓ option · ←→ change · Enter cycle · click choices · wheel scroll".to_string()
     }
 
     fn as_any_mut(&mut self) -> &mut dyn Any {
@@ -3172,7 +3172,6 @@ impl Page for SettingsPage {
 pub fn create_pages() -> Vec<Box<dyn Page>> {
     vec![
         Box::new(KeymapPage::new()),
-        Box::new(LayoutPage::new()),
         Box::new(MacrosPage::new()),
         Box::new(LightingPage::new()),
         Box::new(TesterPage::new()),

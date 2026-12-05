@@ -1161,7 +1161,7 @@ GLOBAL
   F2              Protocol frame log
   Ctrl+D          Connect a device
   Ctrl+R          Reload keyboard state
-  1 … 6           Switch page
+  1 … 5           Switch page
   Tab / Shift+Tab Next / previous page
   Mouse           Click tabs, keys, buttons and lists
   Wheel           Scroll lists, change layers, adjust controls
@@ -1175,6 +1175,7 @@ KEYMAP
   [ / ]           Previous / next layer
   PageUp/PageDown Previous / next layer
   S / L           Save / load a layout file
+  O               Focus the layout options
   Click a key     Select it; double-click opens the picker
 
 KEYCODE PICKER
@@ -1184,9 +1185,11 @@ KEYCODE PICKER
   Ctrl+E          Advanced expression
   Esc             Cancel
 
-LAYOUT
-  Click Off/On or ‹ › to switch a layout option.  Changes are written
-  to the keyboard immediately.
+LAYOUT OPTIONS
+  O               Focus / leave the layout options panel
+  Arrows          Choose a group and cycle its choices
+  Enter           Cycle the focused choice
+  Click Off/On    Switch a choice; changes are written immediately
 
 MACROS
   Tab             Switch between the slot list and the editor

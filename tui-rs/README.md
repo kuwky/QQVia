@@ -75,10 +75,10 @@ QQVIA_ROOT=/path/to/qqvia ./target/release/qqvia-tui --demo
 | Context | Keys |
 | --- | --- |
 | Global | `Ctrl+Q` quit · `F1`/`?` help · `F2` protocol log · `Ctrl+D` devices · `Ctrl+R` reload |
-| Pages | `1`…`6` jump · `Tab` / `Shift+Tab` next/previous |
-| Keymap | Arrows select · `Enter` picker · `A` advanced · `C` clear · `[` `]` layers · `D` encoder direction · `S`/`L` save/load |
+| Pages | `1`…`5` jump · `Tab` / `Shift+Tab` next/previous |
+| Keymap | Arrows select · `Enter` picker · `A` advanced · `C` clear · `[` `]` layers · `D` encoder direction · `S`/`L` save/load · `O` layout options |
+| Layout options | Arrows choose · `←`/`→`/`Enter` cycle choices · `O`/`Esc` back |
 | Picker | Type to filter · `Enter` assign · `Tab` group · `Ctrl+E` advanced · `Esc` cancel |
-| Layout | Arrows choose · `←`/`→`/`Enter` cycle choices |
 | Macros | `Tab` focus · `Ctrl+S` apply · `F4` insert keycode · `C` clear · `R` revert |
 | Lighting | Arrows move/adjust · `Enter` activate · wheel adjusts the focused control |
 | Tester | `P` pause · `R` clear |
@@ -96,9 +96,9 @@ or cycles dropdowns on the Lighting page.
 
 - **Keymap** — edit the key matrix and encoders per layer, with a keycode
   picker and an advanced VIA expression editor (`MO(1)`, `LT(2, KC_B)`,
-  `MT(MOD_LCTL, KC_A)`, `CUSTOM(0)`, `0x1234`, …).
-- **Layout** — preview the physical layout on top and switch layout options
-  below; changes are packed with VIA's bit layout and written immediately.
+  `MT(MOD_LCTL, KC_A)`, `CUSTOM(0)`, `0x1234`, …). Layout options live in a
+  compact panel at the bottom of this page; changes are packed with VIA's bit
+  layout and written immediately.
 - **Macros** — edit all macro slots using VIA's macro language
   (`text`, `{KC_A}`, `{+KC_LCTL}`, `{-KC_LCTL}`, `{KC_LCTL,KC_C}`, `{50}`),
   with live previews and a buffer-size check.
