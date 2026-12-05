@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::keycodes::{KeycodeDatabase, KeycodeItem};
 use crate::model::{ConfirmAction, PickTarget, PromptAction};
 use crate::textfield::TextField;
-use crate::ui::{compact, pad_text, text_width, truncate, wrap_text, Frame, Key, Rect};
+use crate::ui::{compact_label, pad_text, text_width, truncate, wrap_text, Frame, Key, Rect};
 use crate::via::{enumerate_devices, DemoTransport, HidDeviceInfo, HidTransport, ViaError};
 
 pub trait Modal {
@@ -461,10 +461,8 @@ impl Modal for KeycodePickerModal {
         let db = &app.runtime.db;
         let custom = app.custom_names();
         let macros = app.macro_names();
-        let current_label = compact(
-            &db.label(self.current, self.protocol, Some(&custom), Some(&macros)),
-            "/",
-        );
+        let current_label =
+            compact_label(&db.label(self.current, self.protocol, Some(&custom), Some(&macros)));
         frame.put(
             y,
             x + w - 2 - text_width(&current_label) as i32 - 1,
@@ -532,16 +530,13 @@ impl Modal for KeycodePickerModal {
             let row_y = body_y + row;
             let selected = index == self.selected;
             let style = if selected { "selected" } else { "text" };
-            let name = compact(
-                if !item.name.is_empty() {
-                    &item.name
-                } else if !item.title.is_empty() {
-                    &item.title
-                } else {
-                    &item.code
-                },
-                " / ",
-            );
+            let name = compact_label(if !item.name.is_empty() {
+                &item.name
+            } else if !item.title.is_empty() {
+                &item.title
+            } else {
+                &item.code
+            });
             let prefix = if self.query.is_empty() {
                 String::new()
             } else {

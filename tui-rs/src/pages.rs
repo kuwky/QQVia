@@ -18,7 +18,7 @@ use crate::macros as macro_mod;
 use crate::modals::{ConfirmModal, KeycodePickerModal, PromptModal};
 use crate::model::{option_int, ConfirmAction, MenuControl, PickTarget, PromptAction, Selection};
 use crate::textfield::TextField;
-use crate::ui::{compact, pad_text, text_width, truncate, Frame, Key, Rect, MODS_TEXT};
+use crate::ui::{compact_label, pad_text, text_width, truncate, Frame, Key, Rect, MODS_TEXT};
 use crate::via::ViaError;
 
 pub trait Page {
@@ -38,11 +38,10 @@ pub trait Page {
 fn label_for(app: &App, value: u16) -> String {
     let custom = app.custom_names();
     let macros = app.macro_names();
-    compact(
+    compact_label(
         &app.runtime
             .db
             .label(value, app.protocol(), Some(&custom), Some(&macros)),
-        "/",
     )
 }
 
@@ -148,24 +147,18 @@ impl KeyboardCanvas {
                     }
                 }
                 vec![
-                    compact(
-                        &app.runtime.db.label(
-                            ccw,
-                            app.protocol(),
-                            Some(&custom_names),
-                            Some(&macro_names),
-                        ),
-                        "/",
-                    ),
-                    compact(
-                        &app.runtime.db.label(
-                            cw,
-                            app.protocol(),
-                            Some(&custom_names),
-                            Some(&macro_names),
-                        ),
-                        "/",
-                    ),
+                    compact_label(&app.runtime.db.label(
+                        ccw,
+                        app.protocol(),
+                        Some(&custom_names),
+                        Some(&macro_names),
+                    )),
+                    compact_label(&app.runtime.db.label(
+                        cw,
+                        app.protocol(),
+                        Some(&custom_names),
+                        Some(&macro_names),
+                    )),
                 ]
             } else {
                 let index = key.row * app.cols as i32 + key.col;
@@ -174,15 +167,12 @@ impl KeyboardCanvas {
                 } else {
                     0
                 };
-                vec![compact(
-                    &app.runtime.db.label(
-                        value,
-                        app.protocol(),
-                        Some(&custom_names),
-                        Some(&macro_names),
-                    ),
-                    "/",
-                )]
+                vec![compact_label(&app.runtime.db.label(
+                    value,
+                    app.protocol(),
+                    Some(&custom_names),
+                    Some(&macro_names),
+                ))]
             };
 
             let is_selected = selection

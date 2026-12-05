@@ -73,12 +73,24 @@ pub fn pad_text(text: &str, width: i32, align: &str) -> String {
     }
 }
 
-pub fn compact(text: &str, separator: &str) -> String {
-    text.split('\n')
+/// Join a multi-line keycode label for compact display.
+///
+/// Shifted symbols such as "!\n1" become "!1", while word pairs such as
+/// "Num\nLock" stay readable as "Num Lock".
+pub fn compact_label(text: &str) -> String {
+    let parts: Vec<&str> = text
+        .split('\n')
         .map(|part| part.trim())
         .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(separator)
+        .collect();
+    if parts.is_empty() {
+        return String::new();
+    }
+    if parts.iter().all(|part| text_width(part) <= 1) {
+        parts.concat()
+    } else {
+        parts.join(" ")
+    }
 }
 
 pub fn wrap_text(text: &str, width: i32) -> Vec<String> {

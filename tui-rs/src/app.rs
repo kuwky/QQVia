@@ -30,7 +30,9 @@ use crate::modals::{DevicePickerModal, HelpModal, LogModal, Modal, PromptModal};
 use crate::model::{ConfirmAction, PickTarget, PromptAction};
 use crate::pages::{create_pages, KeymapPage, MacrosPage, Page};
 use crate::runtime::Runtime;
-use crate::ui::{compact, pad_text, text_width, truncate, Frame as UiFrame, Hotspot, Key, Theme};
+use crate::ui::{
+    compact_label, pad_text, text_width, truncate, Frame as UiFrame, Hotspot, Key, Theme,
+};
 use crate::via::{
     enumerate_devices, Client, DemoTransport, DeviceDescriptor, DeviceState, HidTransport,
     Transport, ViaError,
@@ -971,15 +973,12 @@ impl App {
                                 "encoder {encoder} {}",
                                 if clockwise { "CW" } else { "CCW" }
                             );
-                            let label = compact(
-                                &self.runtime.db.label(
-                                    value,
-                                    self.protocol(),
-                                    Some(&self.custom_names()),
-                                    Some(&self.macro_names()),
-                                ),
-                                "/",
-                            );
+                            let label = compact_label(&self.runtime.db.label(
+                                value,
+                                self.protocol(),
+                                Some(&self.custom_names()),
+                                Some(&self.macro_names()),
+                            ));
                             self.set_status(&format!("{target} → {label}"), "ok");
                         }
                         Some(Err(error)) => self.set_status(&error.0, "bad"),
@@ -999,15 +998,12 @@ impl App {
                                     values[index as usize] = value;
                                 }
                             }
-                            let label = compact(
-                                &self.runtime.db.label(
-                                    value,
-                                    self.protocol(),
-                                    Some(&self.custom_names()),
-                                    Some(&self.macro_names()),
-                                ),
-                                "/",
-                            );
+                            let label = compact_label(&self.runtime.db.label(
+                                value,
+                                self.protocol(),
+                                Some(&self.custom_names()),
+                                Some(&self.macro_names()),
+                            ));
                             self.set_status(&format!("R{row} C{col} → {label}"), "ok");
                         }
                         Some(Err(error)) => self.set_status(&error.0, "bad"),
