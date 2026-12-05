@@ -284,6 +284,20 @@ fn run_self_test(root: Option<PathBuf>) -> i32 {
                 ));
             }
         }
+        let mut unresolved = Vec::new();
+        for group in &db.groups {
+            for item in &group.items {
+                if db.parse_expression(&item.code, 13).is_none() {
+                    unresolved.push(item.code.clone());
+                }
+            }
+        }
+        if !unresolved.is_empty() {
+            return Err(format!(
+                "picker items with no value: {}",
+                unresolved.join(", ")
+            ));
+        }
         Ok(())
     });
 

@@ -469,7 +469,7 @@ impl KeycodePickerModal {
             let items = self.items(db);
             items
                 .get(index)
-                .map(|(_, item)| db.value_for(&item.code, self.protocol))
+                .and_then(|(_, item)| db.parse_expression(&item.code, self.protocol))
         };
         if let Some(value) = value {
             self.selected = index;
@@ -653,7 +653,7 @@ impl Modal for KeycodePickerModal {
                     let items = self.items(db);
                     items
                         .get(self.selected)
-                        .map(|(_, item)| db.value_for(&item.code, self.protocol))
+                        .and_then(|(_, item)| db.parse_expression(&item.code, self.protocol))
                 };
                 if let Some(value) = value {
                     self.assign(value, app);
