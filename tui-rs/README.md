@@ -1,9 +1,8 @@
 # QQVia TUI (Rust)
 
 A lightweight, mouse-friendly VIA keyboard configurator that runs entirely in
-the terminal. This is a full Rust rewrite of the Python TUI in `../tui`, built
-on `ratatui` and `crossterm`. It does not touch the Qt application, the `main`
-branch, or the released AppImages.
+the terminal. It is built on `ratatui` and `crossterm`. It does not touch the
+Qt application, the `main` branch, or the released AppImages.
 
 ## Highlights
 
@@ -119,8 +118,7 @@ or cycles dropdowns on the Lighting page.
 `S` (or Settings → Save layout) writes a VIA-compatible JSON file with
 `name`, `vendorProductId`, `layers`, and optionally `macros` and `encoders`.
 `L` loads the same format, validates the VID/PID and layer/slot counts, and
-writes it to the keyboard. Files are interchangeable with the Python TUI and
-VIA itself.
+writes it to the keyboard. Files are compatible with VIA itself.
 
 ## Permissions
 
@@ -145,8 +143,7 @@ to narrow the rule to a specific USB ID, and troubleshooting steps.
 
 - Self-test: `cargo run -- --root .. --self-test`
 - Build: `cargo build --release`
-- The implementation mirrors the Python TUI modules under `../tui/qqvia_tui`
-  and the Qt core under `../src/core`.
+- The implementation follows the Qt core under `../src/core`.
 - Shared assets come from `../data` (`keycodes.json`, `menus.json`,
   `demo.json`) and `../definitions/index.json`.
 
