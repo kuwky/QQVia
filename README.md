@@ -1,96 +1,197 @@
-# QQVia
+# QQVia TUI
 
-QQVia is a native, offline keyboard configurator for VIA-compatible keyboards.
-It is a small Qt 6 desktop application with no browser engine, no web view, no
-telemetry, and no network access. It talks to keyboards directly over
-`/dev/hidraw` and ships with the VIA 3 keyboard definitions so every feature
-works without an internet connection.
+QQVia TUI is a lightweight, mouse-friendly VIA keyboard configurator that runs
+entirely in the terminal. It is the primary development target for QQVia,
+written in Rust on [`ratatui`](https://ratatui.rs/) and
+[`crossterm`](https://github.com/crossterm-rs/crossterm).
 
-![QQVia keymap page](docs/images/keymap.png)
+The original Qt 6 desktop application is still included under `src/` and still
+builds; see [Qt desktop app](#qt-desktop-app). Released AppImages remain based
+on it.
 
-## Why
+## Highlights
 
-VIA is distributed as a web application. QQVia provides the same configuration
-workflow as a lightweight native desktop program: fast startup, ordinary desktop
-windowing, keyboard-driven navigation, and an interface that follows the desktop
-theme by default, with a built-in dark theme available. Everything needed to
-identify and configure a keyboard is bundled.
+- **Mouse first:** clickable tabs, layer pills, keycaps, buttons, layout
+  choices, menu controls and list rows, plus scroll-wheel support.
+- **Respects your terminal theme:** foreground, background and accents come
+  from the terminal defaults and the ANSI palette, not hard-coded 256-colour
+  values.
+- **Small footprint:** `ratatui`, `crossterm`, `serde`, `serde_json`, `libc`
+  and `unicode-width`. No Qt, no WebEngine, no network access, no tray icon.
+- **Feature parity:** keymap and encoder editing, layers, layout options,
+  macros, lighting/custom menus with `showIf`, matrix tester, definition
+  import, save/load layout files and device maintenance.
+- **Demo keyboard:** try the whole app offline with `--demo`.
+- **Fully offline:** definitions and keycode data are bundled.
 
-## Disclaimer
+## Requirements
 
-QQVia is an independent project. It is not affiliated with, endorsed by, or
-sponsored by the VIA project or its maintainers. The name "VIA" is used only to
-describe compatibility with the VIA protocol and keyboard definitions. VIA and
-all other trademarks are the property of their respective owners.
+- A recent stable Rust toolchain (`cargo`).
+- A terminal with mouse reporting. `xterm-256color`, `alacritty`, `kitty`,
+  `wezterm`, `foot` and most terminals work.
+- For real hardware: Linux raw HID (`/dev/hidraw*`) access. See
+  [Permissions](#permissions).
 
-## Features
+## Build and run
 
-- **Keymap editor** with visual keyboard, physical matrix mapping, layers,
-  searchable keycode palette, and VIA advanced keycodes such as `MO(1)`,
-  `LT(2, KC_SPC)`, `MT(MOD_LSFT, KC_ESC)`, and `LCTL(KC_C)`.
-- **Layout options** for split backspace, ISO enter, split shifts, bottom-row
-  variants, and any other option group in the keyboard definition. Choices are
-  packed exactly like VIA does and written to the device immediately.
-- **Encoders** with separate counter-clockwise and clockwise keycodes per layer.
-- **Macros** with a VIA-compatible expression editor, preview, keycode insertion,
-  byte-budget display, and apply-to-keyboard action.
-- **Lighting and custom menus** defined by the VIA definition: ranges,
-  dropdowns, toggles, colors, and custom save/load actions.
-- **Switch-matrix tester** that highlights pressed keys and keeps them marked
-  after release, so every switch can be checked in one pass.
-- **Layout files** to save and restore keymaps, encoders, and macros as JSON.
-- **Device tools**: read back the full configuration, reset the keymap, reset
-  EEPROM, and jump to the bootloader.
-- **All bundled definitions**: 2,032 VIA 3 definitions are installed and matched
-  by USB vendor/product ID. Additional definitions can be imported at runtime.
-- **Fully offline** and **keyboard-operable** for everyday editing.
-- **System theme by default**: QQVia follows the desktop's Qt, GTK, or KDE
-  style and palette, with the built-in dark theme available via
-  `--no-system-theme`.
-- **Built-in demo keyboard** for exploring the application without hardware.
-
-## Install
-
-### AppImage
-
-Download the AppImage for your architecture, make it executable, and run it:
+From the repository root:
 
 ```sh
-# x86_64
-chmod +x QQVia-0.1.0-x86_64.AppImage
-./QQVia-0.1.0-x86_64.AppImage
-
-# aarch64 / ARM64
-chmod +x QQVia-0.1.0-aarch64.AppImage
-./QQVia-0.1.0-aarch64.AppImage
+cd tui-rs
+cargo build --release
+./target/release/qqvia-tui --root .. --demo
 ```
 
-No installation is required. All bundles include Qt, the platform plugins, and
-the keyboard definitions. The x86_64 and aarch64 glibc assets target glibc 2.38
-or newer. If you are on Alpine/musl or an older system, use the matching
-`x86_64-musl` or `aarch64-musl` asset; both carry their own loader and C
-library, and the x86_64 one also runs on glibc. SHA-256 checksums are published
-next to the release assets.
-
-QQVia follows the desktop theme by default. It looks for the host's Qt
-platform theme plugins (qt6ct, KDE, or GTK 3) and uses the system style,
-palette, and font. To use the built-in dark theme instead, add
-`--no-system-theme` to either command:
+For development:
 
 ```sh
-./QQVia-0.1.0-x86_64.AppImage --no-system-theme
+cargo run -- --root .. --demo
 ```
 
-The mode can also be selected with `QQVIA_SYSTEM_THEME=1` or
-`QQVIA_SYSTEM_THEME=0`. The system theme depends on a compatible Qt 6 theme
-plugin being installed on the host; without one, Qt falls back to its default
-style.
+Without `--demo`, the TUI scans `/sys/class/hidraw` for raw HID devices and
+shows the device picker. If exactly one raw HID device is present it connects
+automatically.
 
-If `FUSE` is unavailable, run `./QQVia-*.AppImage --appimage-extract-and-run`.
+### Command line
 
-### From source
+```
+qqvia-tui [--demo] [--device PATH] [--definition FILE] [--root DIR]
+          [--self-test] [--version] [--help]
+```
 
-Dependencies: a C++17 compiler, CMake 3.21 or newer, and Qt 6.5+ Widgets.
+| Option | Meaning |
+| --- | --- |
+| `--demo` | Connect the in-process demo keyboard. |
+| `--device PATH` | Connect a specific `/dev/hidrawN` device. |
+| `--definition FILE` | Force a VIA JSON definition (useful for prototypes). |
+| `--root DIR` | Data root containing `data/` and `definitions/`. |
+| `--self-test` | Run non-interactive checks and exit. |
+| `--version` | Print the version. |
+| `--help` | Print usage. |
+
+The data root is discovered automatically from the executable and current
+directory. Set `QQVIA_ROOT` to override it:
+
+```sh
+QQVIA_ROOT=/path/to/qqvia ./target/release/qqvia-tui --demo
+```
+
+## Keys and mouse
+
+| Context | Keys |
+| --- | --- |
+| Global | `Ctrl+Q` quit · `F1`/`?` help · `F2` protocol log · `Ctrl+D` devices · `Ctrl+R` reload |
+| Pages | `1`…`5` jump · `Tab` / `Shift+Tab` next/previous |
+| Keymap | Arrows select · `Enter` picker · `A` advanced · `C` clear · `[` `]` layers · `D` encoder direction · `S`/`L` save/load · `O` layout options |
+| Layout options | Arrows choose · `←`/`→`/`Enter` cycle choices · `O`/`Esc` back |
+| Picker | Type to filter · `Enter` assign · `Tab` group · `Ctrl+E` advanced · `Esc` cancel |
+| Macros | `Tab` focus · `Ctrl+S` apply · `F4` insert keycode · `C` clear · `R` revert |
+| Lighting | Arrows move/adjust · `Enter` activate · wheel adjusts the focused control |
+| Tester | Starts paused · `P` resume · `R` clear · running test ignores keyboard shortcuts |
+| Settings | Arrows move · `Enter` run |
+
+Mouse: click tabs, keycaps, buttons, choices and list rows. Double-click a
+keycap to open the keycode picker. The wheel scrolls lists and adjusts ranges
+or cycles dropdowns on the Lighting page.
+
+> Terminals reserve some modified keys (for example `Shift+Tab` or `Ctrl+S`)
+> depending on configuration. The app also exposes buttons for every one of
+> these actions so mouse and plain keys are always enough.
+
+See [tui-rs/README.md](tui-rs/README.md) for the full TUI reference.
+
+## Pages
+
+- **Keymap** — edit the key matrix and encoders per layer, with a keycode
+  picker and an advanced VIA expression editor (`MO(1)`, `LT(2, KC_B)`,
+  `MT(MOD_LCTL, KC_A)`, `CUSTOM(0)`, `0x1234`, …). Layout options live in a
+  compact panel at the bottom of this page; changes are packed with VIA's bit
+  layout and written immediately.
+- **Macros** — edit all macro slots using VIA's macro language
+  (`text`, `{KC_A}`, `{+KC_LCTL}`, `{-KC_LCTL}`, `{KC_LCTL,KC_C}`, `{50}`),
+  with live previews and a buffer-size check.
+- **Lighting & Custom** — flatten `menus`/`lighting` definitions into
+  ranges, dropdowns, toggles, colors, buttons, keycodes and text labels,
+  honoring `showIf`.
+- **Tester** — live matrix view that highlights pressed keys and keeps every
+  key lit after release, so you can check the whole matrix at a glance. Only
+  matrix positions that the current layout maps to physical keys are labelled;
+  unused positions stay blank, so stale firmware values never appear as
+  phantom keys. The test starts paused; while it runs, keyboard shortcuts are
+  ignored and the on-screen Pause button stops polling.
+- **Settings** — device info, definition import, reset keymap/EEPROM,
+  bootloader jump, layout save/load, protocol log and help.
+
+## Layout files
+
+`S` (or Settings → Save layout) writes a VIA-compatible JSON file with
+`name`, `vendorProductId`, `layers`, and optionally `macros` and `encoders`.
+`L` loads the same format, validates the VID/PID and layer/slot counts, and
+writes it to the keyboard. Files are compatible with VIA itself.
+
+## Permissions
+
+On Linux, raw HID devices are usually root-only by default. Install a udev
+rule, then reconnect the keyboard. The recommended rule is:
+
+```udev
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", TAG+="uaccess"
+```
+
+Save it as `/etc/udev/rules.d/50-qqvia.rules`, then run:
+
+```sh
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+See [docs/udev.md](docs/udev.md) for the fallback `input` group rule, how to
+narrow the rule to a specific USB ID, and troubleshooting steps.
+
+## Development
+
+```sh
+cd tui-rs
+
+# Non-interactive checks
+cargo run -- --root .. --self-test
+
+# Release build
+cargo build --release
+```
+
+The Rust TUI lives in `tui-rs/` and shares `data/` and `definitions/` with the
+Qt application. Shared assets are `data/keycodes.json`, `data/menus.json`,
+`data/demo.json` and `definitions/index.json`.
+
+## Repository layout
+
+```
+tui-rs/         Rust terminal application (primary development target)
+src/            Qt 6 desktop application
+src/core/       Qt protocol, hidraw, demo device, definitions, keycodes, macros
+src/ui/         Qt widgets: keyboard view, keycode picker, matrix, main window
+data/           bundled keycode/menu data, demo definition, icon, Qt resources
+definitions/    VIA 3 definitions and index (offline)
+packaging/      Qt desktop entry and AppImage build script
+docs/           usage, build, udev, definitions and packaging notes
+tools/          Qt core test executable
+```
+
+## Documentation
+
+- [tui-rs/README.md](tui-rs/README.md) — full TUI reference: keys, pages,
+  build options and development notes.
+- [docs/udev.md](docs/udev.md) — raw HID permissions.
+- [docs/definitions.md](docs/definitions.md) — definition format and matching.
+- [docs/usage.md](docs/usage.md), [docs/build.md](docs/build.md) and
+  [docs/appimage.md](docs/appimage.md) — Qt desktop application only.
+
+## Qt desktop app
+
+The Qt 6 application is still available for users who prefer a desktop window
+and for the published AppImages. Build it with a C++17 compiler, CMake 3.21+
+and Qt 6.5+ Widgets:
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -98,131 +199,8 @@ cmake --build build -j"$(nproc)"
 ./build/qqvia
 ```
 
-Install system-wide with:
-
-```sh
-sudo cmake --install build --prefix /usr
-```
-
-The install places the binary in `bin`, the desktop entry in
-`share/applications`, the full-color and symbolic icons in
-`share/icons/hicolor/scalable/apps`, and the keyboard definitions in
-`share/qqvia/definitions`.
-
-See [docs/build.md](docs/build.md) for distribution-specific package names and
-troubleshooting.
-
-## First run
-
-QQVia scans `/dev/hidraw*` for keyboards that implement the VIA raw HID
-protocol. If no keyboard is found, it offers the built-in demo keyboard so the
-whole interface remains usable. Press **F5** to rescan after reconnecting a
-device.
-
-Reading raw HID usually requires a udev rule. QQVia never runs `sudo` and
-never changes system permissions itself. The Settings page shows the exact rule,
-and [docs/udev.md](docs/udev.md) explains how to install it.
-
-## Keyboard shortcuts
-
-| Keys | Action |
-| --- | --- |
-| `Ctrl+1` … `Ctrl+6` | Switch between Keymap, Layout, Macros, Lighting, Tester, and Settings |
-| `Ctrl+K` | Focus the keycode search |
-| `[` / `]` | Previous / next keymap layer |
-| Arrow keys | Move between keys on the visual keyboard |
-| `Enter` / `Space` | Activate the focused key |
-| `Shift+Enter` | Select the clockwise encoder direction |
-| `Ctrl+S` / `Ctrl+O` | Save / load a layout file |
-| `Ctrl+R` | Read everything back from the keyboard |
-| `Ctrl+I` | Import a definition |
-| `Ctrl+L` | Show or hide the protocol frame log |
-| `Ctrl+Enter` | Apply the current macro |
-| `F5` / `F6` | Rescan devices / start or stop the tester |
-| `Ctrl+Q` | Quit |
-
-While the visual keyboard has focus, use the arrow keys to move the selection and
-`Enter` to open the keycode palette. The search field accepts keycode names,
-keycode codes, and VIA expressions.
-
-## Layout files
-
-QQVia stores layouts as JSON:
-
-```json
-{
-  "name": "My keyboard",
-  "vendorProductId": "0x12090001",
-  "layers": [["KC_ESC", "KC_1", "KC_2"]],
-  "macros": ["{KC_H}, {KC_I}"],
-  "encoders": [[["KC_VOLD", "KC_VOLU"]]]
-}
-```
-
-Loading a file checks the vendor/product ID and refuses layouts saved for a
-different keyboard, so a mismatched matrix cannot corrupt a keymap. Keycodes are
-stored as VIA keycode names so files stay readable and portable between
-protocols.
-
-## Definitions
-
-QQVia includes the VIA 3 definition set and a generated index. Definitions are
-local data and are not fetched at runtime.
-
-- Bundled definitions live in `definitions/` in the source tree and in
-  `share/qqvia/definitions` after installation.
-- User imports are stored under the platform application-data directory, in
-  `QQVia/definitions`.
-- Set `QQVIA_DATA_DIR` to add another definition root, for example during
-  development.
-- **Settings → Definitions** can reload the index or load an arbitrary definition
-  file for the current keyboard.
-
-See [docs/definitions.md](docs/definitions.md) for the expected structure and
-matching rules.
-
-## Build an AppImage
-
-```sh
-./packaging/build-appimage.sh
-```
-
-The script configures a release build, installs into an AppDir, bundles the Qt
-runtime and platform plugins, and produces
-`dist/QQVia-<version>-x86_64.AppImage`. The aarch64 assets are cross-built
-separately; see the aarch64 section in
-[docs/appimage.md](docs/appimage.md) for requirements, the musl loader setup,
-and manual steps.
-
-## Development
-
-```sh
-# Core protocol and parser tests (uses the demo transport)
-./build/qqvia_coretest
-
-# Headless UI smoke test
-QT_QPA_PLATFORM=offscreen ./build/qqvia --self-test
-
-# Screenshot a page with the demo keyboard
-./build/qqvia --demo --screenshot /tmp/keymap.png --page keymap --size 1440x900
-```
-
-The core library has no dependency on the GUI and includes the VIA protocol
-client, hidraw transport, demo transport, KLE layout parser, definition store,
-keycode database, and macro parser. `tools/coretest.cpp` exercises the complete
-protocol flow against the demo transport.
-
-## Project layout
-
-```
-src/core/       protocol, hidraw, demo device, definitions, keycodes, macros
-src/ui/         Qt widgets: keyboard view, keycode picker, matrix, main window
-data/           bundled keycode/menu data, demo definition, icon, Qt resources
-definitions/    VIA 3 definitions and index (offline)
-packaging/      desktop entry and AppImage build script
-docs/           usage, build, udev, definitions, packaging notes
-tools/          core test executable
-```
+See [docs/build.md](docs/build.md) and [docs/appimage.md](docs/appimage.md) for
+dependencies, packaging and troubleshooting.
 
 ## Limitations
 

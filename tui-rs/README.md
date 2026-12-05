@@ -1,8 +1,9 @@
 # QQVia TUI (Rust)
 
 A lightweight, mouse-friendly VIA keyboard configurator that runs entirely in
-the terminal. It is built on `ratatui` and `crossterm`. It does not touch the
-Qt application, the `main` branch, or the released AppImages.
+the terminal. It is built on `ratatui` and `crossterm` and is the primary
+development target for QQVia. The Qt 6 desktop application remains in the
+repository under `../src` and in the released AppImages.
 
 ## Highlights
 
@@ -147,7 +148,12 @@ to narrow the rule to a specific USB ID, and troubleshooting steps.
 - Shared assets come from `../data` (`keycodes.json`, `menus.json`,
   `demo.json`) and `../definitions/index.json`.
 
-## Branch isolation
+## Repository layout
 
-This directory is only committed on the local `tui-rs` branch. `main`, the Qt
-GUI and the released AppImages remain unchanged.
+This crate lives in `tui-rs/`. Shared assets come from `../data`,
+`../definitions` and `../docs`. The Qt application under `../src` is kept for
+desktop users and the published AppImages, but it is not required to build or
+run the TUI.
+
+See the repository [README](../README.md) for the project overview, and
+[../docs/udev.md](../docs/udev.md) for raw HID permissions.

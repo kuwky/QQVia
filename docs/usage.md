@@ -1,4 +1,7 @@
-# Using QQVia
+# Using the Qt desktop app
+
+> This page describes the Qt desktop application. For the Rust terminal UI, see
+> [tui-rs/README.md](../tui-rs/README.md).
 
 ## Connecting a keyboard
 

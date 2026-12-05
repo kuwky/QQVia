@@ -1,4 +1,7 @@
-# Building the AppImage
+# Building the Qt AppImage
+
+> This page describes the Qt desktop application. For the Rust terminal UI, see
+> [tui-rs/README.md](../tui-rs/README.md).
 
 QQVia ships an AppImage build script that bundles the Qt runtime, platform
 plugins, desktop entry, icon, and all keyboard definitions.
