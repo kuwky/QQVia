@@ -97,15 +97,16 @@ or cycles dropdowns on the Lighting page.
 - **Keymap** — edit the key matrix and encoders per layer, with a keycode
   picker and an advanced VIA expression editor (`MO(1)`, `LT(2, KC_B)`,
   `MT(MOD_LCTL, KC_A)`, `CUSTOM(0)`, `0x1234`, …).
-- **Layout** — preview the physical layout and switch layout options; changes
-  are packed with VIA's bit layout and written immediately.
+- **Layout** — preview the physical layout on top and switch layout options
+  below; changes are packed with VIA's bit layout and written immediately.
 - **Macros** — edit all macro slots using VIA's macro language
   (`text`, `{KC_A}`, `{+KC_LCTL}`, `{-KC_LCTL}`, `{KC_LCTL,KC_C}`, `{50}`),
   with live previews and a buffer-size check.
 - **Lighting & Custom** — flatten `menus`/`lighting` definitions into
   ranges, dropdowns, toggles, colors, buttons, keycodes and text labels,
   honoring `showIf`.
-- **Tester** — live matrix view that highlights pressed keys.
+- **Tester** — live matrix view that highlights pressed keys and keeps every
+  key lit after release, so you can check the whole matrix at a glance.
 - **Settings** — device info, definition import, reset keymap/EEPROM,
   bootloader jump, layout save/load, protocol log and help.
 

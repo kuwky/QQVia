@@ -980,12 +980,6 @@ impl LayoutPage {
             body_h,
             "accent",
         );
-        frame.put(
-            y + h - 1,
-            x + 2,
-            "Click a choice to write it to the keyboard.",
-            "dim",
-        );
     }
 }
 
@@ -1017,18 +1011,17 @@ impl Page for LayoutPage {
         }
 
         let groups = self.groups(app);
-        let wide = w >= 112 && groups > 0;
         let mut options_rect: Option<Rect> = None;
         let preview_rect: Rect;
-        if wide {
-            let preview_w = (w as f64 * 0.58) as i32;
-            preview_rect = (x, y + 2, preview_w - 2, h - 2);
-            options_rect = Some((x + preview_w, y + 2, w - preview_w, h - 2));
-        } else if groups > 0 {
-            let preview_h = (((h - 2) as f64) * 0.54) as i32;
-            let preview_h = preview_h.max(6);
+        if groups > 0 {
+            // Preview on top, options stacked underneath. Size the options
+            // box to its content so the preview keeps the remaining space.
+            let desired_options = groups as i32 * 2 + 2;
+            let available = (h - 3).max(3);
+            let options_h = desired_options.min((available - 3).max(3)).min(available);
+            let preview_h = (available - options_h).max(3);
             preview_rect = (x, y + 2, w, preview_h);
-            options_rect = Some((x, y + 2 + preview_h + 1, w, h - preview_h - 3));
+            options_rect = Some((x, y + 2 + preview_h + 1, w, options_h));
         } else {
             preview_rect = (x, y + 2, w, h - 2);
         }
@@ -2515,6 +2508,8 @@ impl LightingPage {
 
 pub struct TesterPage {
     pub pressed: HashSet<(i32, i32)>,
+    /// Keys that were pressed at least once and stay lit after release.
+    pub tested: HashSet<(i32, i32)>,
     pub paused: bool,
     pub last_poll: Option<Instant>,
     pub error: String,
@@ -2524,6 +2519,7 @@ impl TesterPage {
     pub fn new() -> Self {
         Self {
             pressed: HashSet::new(),
+            tested: HashSet::new(),
             paused: false,
             last_poll: None,
             error: String::new(),
@@ -2548,6 +2544,7 @@ impl TesterPage {
 
     fn clear_pressed(&mut self) {
         self.pressed.clear();
+        self.tested.clear();
     }
 }
 
@@ -2558,6 +2555,7 @@ impl Page for TesterPage {
 
     fn on_enter(&mut self, _app: &mut App) {
         self.pressed.clear();
+        self.tested.clear();
         self.error.clear();
         self.last_poll = None;
     }
@@ -2623,6 +2621,11 @@ impl Page for TesterPage {
                 }
             }
         }
+        for key in &pressed {
+            if !self.pressed.contains(key) {
+                self.tested.insert(*key);
+            }
+        }
         if pressed != self.pressed {
             self.pressed = pressed;
         }
@@ -2649,7 +2652,13 @@ impl Page for TesterPage {
         frame.put(
             y,
             x + 22,
-            &format!("{} pressed · {}×{}", self.pressed.len(), app.rows, app.cols),
+            &format!(
+                "{} pressed · {} tested · {}×{}",
+                self.pressed.len(),
+                self.tested.len(),
+                app.rows,
+                app.cols
+            ),
             "dim",
         );
         if !self.error.is_empty() {
@@ -2667,9 +2676,12 @@ impl Page for TesterPage {
             frame.put(ry, x, &format!("R{row}"), "dim");
             for col in 0..app.cols {
                 let cx = grid_x + col as i32 * (cell_w + 1);
-                let is_pressed = self.pressed.contains(&(row as i32, col as i32));
+                let key = (row as i32, col as i32);
+                let is_pressed = self.pressed.contains(&key);
                 let style = if is_pressed {
                     "pressed"
+                } else if self.tested.contains(&key) {
+                    "tested"
                 } else if (row + col) % 2 == 1 {
                     "key_mod"
                 } else {
@@ -2686,7 +2698,7 @@ impl Page for TesterPage {
             frame.put(
                 y + h - 2,
                 x + 2,
-                "Press keys on the keyboard · P pause · R clear",
+                "Keys stay lit after release · P pause · R clear",
                 "dim",
             );
         }
@@ -2741,7 +2753,7 @@ impl Page for TesterPage {
     }
 
     fn hints(&self) -> String {
-        "Press keys on the keyboard · P pause/resume · R clear · polling 8 Hz".to_string()
+        "Press keys · lit keys stay marked · P pause/resume · R clear · 8 Hz".to_string()
     }
 
     fn as_any_mut(&mut self) -> &mut dyn Any {

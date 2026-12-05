@@ -172,6 +172,7 @@ impl Theme {
             "selected_dim" | "pressed" | "field" | "bar_fill" | "header" => {
                 base.add_modifier(Modifier::REVERSED)
             }
+            "tested" => base.bg(Color::Green).fg(Color::Black),
             "key_alpha" => base,
             _ => base,
         }

@@ -1421,12 +1421,19 @@ impl App {
         } else {
             self.pages[self.page_index].hints()
         };
-        let hint_w = (width / 3).max(20).min(text_width(&hints) as i32);
+        let status_text = format!(" {}", self.status);
+        let status_natural = text_width(&status_text) as i32;
+        let hint_natural = text_width(&hints) as i32;
+        // Give the status up to a third of the row, then let the hint use
+        // whatever is left. This keeps long hints readable without hiding
+        // short status messages on narrower terminals.
+        let status_cap = (width / 3).max(12);
+        let hint_w = hint_natural.min((width - status_natural.min(status_cap) - 4).max(8));
         let status_w = (width - hint_w - 3).max(8);
         frame.put(
             height - 1,
             1,
-            &pad_text(&format!(" {}", self.status), status_w - 1, "left"),
+            &pad_text(&status_text, status_w - 1, "left"),
             style,
         );
         frame.put(
