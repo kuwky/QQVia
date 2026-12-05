@@ -41,7 +41,7 @@ pub fn find_root() -> Result<PathBuf, String> {
             return Ok(resolved);
         }
     }
-    Err("Could not find QQVia data. Set QVIA_ROOT or relocate the data/ and definitions/ directories.".to_string())
+    Err("Could not find QQVia data. Set QQVIA_ROOT or relocate the data/ and definitions/ directories.".to_string())
 }
 
 pub fn expand_tilde(text: &str) -> PathBuf {

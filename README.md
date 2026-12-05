@@ -34,23 +34,41 @@ on it.
 
 ## Build and run
 
-From the repository root:
+Build the release binary from the repository root:
 
 ```sh
 cd tui-rs
 cargo build --release
-./target/release/qqvia-tui --root .. --demo
 ```
 
-For development:
+Then run it normally:
 
 ```sh
-cargo run -- --root .. --demo
+./target/release/qqvia-tui --root ..
 ```
 
 Without `--demo`, the TUI scans `/sys/class/hidraw` for raw HID devices and
 shows the device picker. If exactly one raw HID device is present it connects
 automatically.
+
+For development:
+
+```sh
+cargo run -- --root ..
+```
+
+### Demo mode
+
+`--demo` is optional. It connects the built-in keyboard for trying the interface
+without hardware or without writing anything to a real device:
+
+```sh
+./target/release/qqvia-tui --root .. --demo
+cargo run -- --root .. --demo
+```
+
+It is not the default because a normal start should talk to the connected
+keyboard.
 
 ### Command line
 
@@ -73,8 +91,45 @@ The data root is discovered automatically from the executable and current
 directory. Set `QQVIA_ROOT` to override it:
 
 ```sh
-QQVIA_ROOT=/path/to/qqvia ./target/release/qqvia-tui --demo
+QQVIA_ROOT=/path/to/QQVia ./target/release/qqvia-tui
 ```
+
+## Install as a terminal command
+
+The binary needs the repository data (`data/` and `definitions/`). The easiest
+way to start it from any directory is a small wrapper in `~/.local/bin` that
+points to the release build and passes the data root:
+
+```sh
+mkdir -p "$HOME/.local/bin"
+
+cat > "$HOME/.local/bin/qqvia-tui" <<'EOF'
+#!/bin/sh
+exec "$HOME/qqvia/tui-rs/target/release/qqvia-tui" --root "$HOME/qqvia" "$@"
+EOF
+
+chmod +x "$HOME/.local/bin/qqvia-tui"
+```
+
+If the repository is not at `$HOME/qqvia`, replace the path in both lines.
+
+Make sure `~/.local/bin` is in `PATH`. If it is missing, add this to
+`~/.profile` or your shell's rc file:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Restart the terminal, then the command works from anywhere:
+
+```sh
+qqvia-tui              # real keyboard / device picker
+qqvia-tui --demo       # demo keyboard
+qqvia-tui --self-test  # non-interactive checks
+```
+
+After `cargo build --release`, the command automatically picks up the new
+binary.
 
 ## Keys and mouse
 

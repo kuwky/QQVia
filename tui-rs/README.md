@@ -33,18 +33,27 @@ From this directory:
 
 ```sh
 cargo build --release
-./target/release/qqvia-tui --root ../ --demo
-```
-
-For development:
-
-```sh
-cargo run -- --root ../ --demo
+./target/release/qqvia-tui --root ../
 ```
 
 Without `--demo`, the TUI scans `/sys/class/hidraw` for raw HID devices and
 shows the device picker. If exactly one raw HID device is present it connects
 automatically.
+
+For development:
+
+```sh
+cargo run -- --root ../
+```
+
+For trying the interface without hardware, add `--demo`:
+
+```sh
+./target/release/qqvia-tui --root ../ --demo
+```
+
+To install `qqvia-tui` as a command that works from any directory, see
+[Install as a terminal command](../README.md#install-as-a-terminal-command).
 
 ### Command line
 
@@ -67,7 +76,7 @@ The data root is discovered automatically from the executable and current
 directory. Set `QQVIA_ROOT` to override it:
 
 ```sh
-QQVIA_ROOT=/path/to/qqvia ./target/release/qqvia-tui --demo
+QQVIA_ROOT=/path/to/QQVia ./target/release/qqvia-tui
 ```
 
 ## Keys and mouse
